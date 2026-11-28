@@ -24,6 +24,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-u
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;background:var(--bar);color:#fff;padding:8px 8px;padding-top:max(8px,env(safe-area-inset-top))}
+.hver{flex:none;border:0;background:rgba(255,255,255,.12);color:rgba(255,255,255,.75);font-size:11px;font-weight:600;border-radius:9px;padding:3px 7px;margin-right:2px;cursor:pointer}.hver.up{background:#f5b301;color:#1b1b1b}@media(max-width:700px){body:not([data-v=home]) .hver:not(.up){display:none}}
 .bar h1{flex:1;font-size:18px;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:#fff;display:grid;place-items:center}
 .ib:active{background:rgba(255,255,255,.15)}
@@ -175,7 +176,8 @@ textarea{min-height:70px;resize:vertical}
 @media(min-width:700px){#modal{align-items:center}.sheet{border-radius:18px}}
 .sheet h3{margin:0 0 10px;font-size:19px}
 .viewer{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
-.viewer .vimg{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer .vimg{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none}.viewer .vimg img{transform-origin:50% 50%;will-change:transform;-webkit-user-drag:none}
+.viewer.zoomed .vimg{cursor:grab}.viewer.zoomed .vimg:active{cursor:grabbing}.viewer .vz{display:flex;align-items:center;gap:4px;color:#ddd;font-size:12px}.viewer .vz .ib{font-size:22px;color:#fff}.viewer .vzl{min-width:40px;text-align:center}.viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
 .viewer .vnav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:26px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:34px;line-height:1;cursor:pointer}.viewer .vnav.l{left:10px}.viewer .vnav.r{right:10px}
 .viewer .vcnt{color:#ddd;font-size:14px;font-weight:600;margin:auto}
 .viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
@@ -208,7 +210,7 @@ tr:hover td{background:var(--pri2)}
 <body>
 <header class="bar">
   <button class="ib" id="bBack" aria-label="Назад" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-  <h1 id="title">Обход блоков</h1>
+  <h1 id="title">Обход блоков</h1><button id="hver" class="hver" data-act="verinfo" aria-label="Версия приложения"></button>
   <button class="ib" id="bRev" aria-label="Проверка" title="Проверка" hidden style="position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span id="revN" class="badge" hidden></span></button>
   <button class="ib" id="bIp" aria-label="IP-реестр" title="IP-реестр"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></button>
   <button class="ib" id="bTable" aria-label="Таблица" title="Таблица"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></button>
@@ -223,14 +225,14 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.26';
+const APP_VER = '1.29';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
  ['T_exist','Наличие ТУЗ',1,1],['T_power','Питание в блоке',1,1],['T_cab','Шкаф управления (ШУ)',1,1],['T_mast','Мачта',1,1],
  ['T_ant','Антенна',1,1,'T_antc'],['T_valve','Электроклапан',1,1,'T_valvec'],['T_fmc','Кабель расходомеров',1,1],['T_shpow','Питание в ШУ',1,1],
  ['T_psu','Блок питания 24В',1,1],['T_ups220','ИБП 220В',1,0],['T_ups24','ИБП 24В',0,0],['T_bat24','Аккумулятор 24В',0,0],
- ['T_rs','Модуль RS-485',2,1],['T_rscon','Коннектор RS-485',2,1],['T_plc','ПЛК',1,1],['T_ai','Модуль AI',2,1],['T_ao','Модуль AO',2,1],
+ ['T_rs','Модуль RS-485',2,1],['T_rscon','Коннектор RS-485',2,1],['T_plc','ПЛК',1,1],['T_ai','Модуль AI',2,1],['T_ao','Модуль AO',2,1],['T_aio','Модуль AI/AO (комбинированный)',0,0],
  ['T_sw','Свитч / хаб',1,0],['T_poe','PoE-инжектор',1,1],['T_hmi','Панель оператора',1,1]];
 const TURR = [
  ['R_cab','ШУ в ТУРР',1,1],['R_mast','Мачта',1,1],['R_ant','Антенна',1,1,'R_antc'],['R_poe','PoE-инжектор',1,1],
@@ -248,6 +250,9 @@ const CABLE_OF = {}; for (const k in ITEM) if (ITEM[k].cab) CABLE_OF[ITEM[k].cab
 // минимум (хватает для работы), «надо» — желательно; необязательные датчики; место под датчик (бобышка)
 const MINQ = {T_rs:1, T_rscon:1, T_ai:1, T_ao:1, R_rs:1, R_rscon:1, R_ai:1};
 const OPT = new Set(['T_ddv','R_dd','T_ups220','R_ups']);
+// комбинированный модуль AI/AO засчитывается и в AI, и в AO
+const aioPlus = (id,k) => (k==='T_ai' || k==='T_ao') ? (fv(id,'f:T_aio')||0) : 0;
+const effV = (id,k) => { const v=fv(id,'f:'+k); return v===undefined ? undefined : v + aioPlus(id,k); };
 const upsAlt = id => fv(id,'f:T_ups24')>=1 || fv(id,'f:T_bat24')>=1;
 const upsAltR = id => fv(id,'f:R_ups24')>=1 || fv(id,'f:R_bat24')>=1;
 const upsCovered = (id,k) => false;   // ИБП 220В, ИБП 24В и аккумулятор учитываются отдельно, друг друга не заменяют
@@ -261,7 +266,7 @@ const DEF_PLCV = {AG40:'да', AG31:'нет', AG30:'нет', AE30:'нет'};
 const FIELD_LB = {plc_model:'ПЛК ТУЗ', plc_ver:'Версия ПЛК', link:'Кабель ТУРР–ТУЗ', dist:'Расстояние ТУЗ–ТУРР', turr_need:'ШУ в ТУРР необходим',
  fm_tuz:'Расх. не подходят (ТУЗ)', fm_turr:'Расх. не подходят (ТУРР)', cm_tuz:'Комментарий ТУЗ', cm_turr:'Комментарий ТУРР',
  result:'Итог', result_note:'Что мешает', prog:'Программа залита', rplc_model:'ПЛК ТУРР', rplc_ver:'Версия ПЛК ТУРР',
- fm_total_tuz:'Расходомеров всего (ТУЗ)', fm_total_turr:'Расходомеров всего (ТУРР)', filled:'Данные заполнены', tuz_link:'ТУЗ общий с блоком',
+ fm_total_tuz:'Расходомеров всего (ТУЗ)', fm_total_turr:'Расходомеров всего (ТУРР)', filled:'Данные заполнены', valve_type:'Тип электроклапана', valve_type_txt:'Тип электроклапана (подробно)', tuz_link:'ТУЗ общий с блоком',
  dd_to_T_ddk:'Датчик кислоты подключён к', dd_to_T_ddv:'Датчик ВР подключён к', dd_to_R_dd:'Датчик ПР подключён к',
  prog_tuz_site:'Программа ТУЗ на месте', prog_tuz_scada:'Программа ТУЗ в SCADA', prog_turr_site:'Программа ТУРР на месте', prog_turr_scada:'Программа ТУРР в SCADA'};
 const PROG_CYCLE=[undefined,'да','нет','частично'];
@@ -287,7 +292,7 @@ const verNum = v => String(v).split('.').map(Number);
 const verNewer = (a,b) => { const x=verNum(a), y=verNum(b); for (let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; };
 function verFootHTML(){ const L=S.latest, newer=L && verNewer(L,APP_VER);
   return `<div class="verfoot" id="verfoot">${newer?`<button class="verup" data-act="appupd">Есть версия ${esc(L)} — обновить</button>`:''}<span>версия ${APP_VER}${S.updReady?' · обновление загружено':L&&!newer?' · последняя':''}</span></div>`; }
-function updVer(){ const el=$('#verfoot'); if(el) el.outerHTML=verFootHTML(); }
+function updVer(){ const h=$('#hver'); if(h){ const L=S.latest, up=(L && verNewer(L,APP_VER)) || S.updReady; h.textContent = up ? '↑ '+(L&&verNewer(L,APP_VER)?L:'обновить') : 'v'+APP_VER; h.classList.toggle('up', !!up); h.title = up ? 'Есть новая версия — нажмите, чтобы обновить' : (L ? 'Последняя версия' : 'Версия приложения'); } }
 async function checkLatest(){ if (location.protocol==='file:' || SOLO || !navigator.onLine) return;
   try{ const r=await fetch('sw.js?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=(await r.text()).match(/obhod-v([\d.]+)/); if(m){ S.latest=m[1]; updVer(); } }catch(e){} }
 let WL=null;
@@ -385,7 +390,7 @@ function progress(id){ const ap=applicable(id); let n=ap.filter(k=>fv(id,'f:'+k)
 function gaps(id){
   const b=S.blocks.get(id), bad=[], want=[];
   for (const k of applicable(id)){
-    const v=fv(id,'f:'+k); if (v===undefined) continue;
+    const v=effV(id,k); if (v===undefined) continue;
     const n = k==='L_cab' ? 1 : need(b,k); if (v>=n) continue;
     if (upsCovered(id,k)) continue;
     const par=CABLE_OF[k], sec=(ITEM[k]||ITEM[par]||{}).sec;
@@ -454,15 +459,15 @@ let lastRoute='';
 function render(){
   const r=route(); const v=$('#view');
   const rk=location.hash; if (rk!==lastRoute){ lastRoute=rk; S.editNeed=false; S.invPlace='ТУЗ'; S.phDate=''; S.phCat=S.set.curCat||'ТУЗ'; requestAnimationFrame(()=>window.scrollTo(0,0)); }
-  closeModal(true); updRevBadge();
+  closeModal(true); updRevBadge(); document.body.dataset.v=r.v;
   $('#bBack').hidden = r.v==='home' || (r.v==='block' && wide());
   if (!S.set.name || !S.blocks.size){ $('#title').textContent='Обход блоков'; v.innerHTML=welcomeHTML(); return; }
   if (r.v==='block' && !S.blocks.has(r.id)){ go(''); return; }
   if (r.v==='home' || r.v==='block'){
     if (wide()){ $('#title').textContent = r.v==='block' ? S.blocks.get(r.id).name : 'Обход блоков';
-      v.innerHTML = '<div class="split"><div class="left">'+homeHTML(r.id)+verFootHTML()+'</div><div class="right">'+(r.v==='block'?blockHTML(r.id):'<div class="card empty">Выберите блок слева</div>')+'</div></div>';
+      v.innerHTML = '<div class="split"><div class="left">'+homeHTML(r.id)+'</div><div class="right">'+(r.v==='block'?blockHTML(r.id):'<div class="card empty">Выберите блок слева</div>')+'</div></div>';
     } else if (r.v==='block'){ $('#title').textContent=S.blocks.get(r.id).name; v.innerHTML=blockHTML(r.id); }
-    else { $('#title').textContent='Обход блоков'; v.innerHTML=homeHTML()+verFootHTML(); }
+    else { $('#title').textContent='Обход блоков'; v.innerHTML=homeHTML(); }
     if (r.v==='block'){ loadThumbs(r.id); loadFull(); const bh=$('.bar'); if(bh) document.documentElement.style.setProperty('--barh', bh.offsetHeight+'px'); }
     return;
   }
@@ -577,18 +582,20 @@ function itemHTML(id, b, k){
   const off=offReason(id,k);
   if (off) return `<div class="it nn" id="it-${k}"><div class="r"><div class="lb">${lbl}<small>не заполняется — ${esc(off)}</small></div></div></div>`;
   if (!n && own) return `<div class="it nn" id="it-${k}"><div class="r"><div class="lb">${lbl}<small>не нужно на этом блоке${v!==undefined?' · стоит: '+v:''}</small></div></div></div>`;
-  const cls = v===undefined ? 'na' : !n ? (v>0?'ok':'na') : (v>=n || upsCovered(id,k) ? 'ok' : (OPT.has(k) || v>=minOf(b,k)) ? 'mid' : 'bad');
+  const ve = v===undefined ? undefined : v+aioPlus(id,k);
+  const cls = ve===undefined ? 'na' : !n ? (ve>0?'ok':'na') : (ve>=n || upsCovered(id,k) ? 'ok' : (OPT.has(k) || ve>=minOf(b,k)) ? 'mid' : 'bad');
   let cab='';
   if (SENS_DEF[k]){ const to=fv(id,'dd_to_'+k)||SENS_DEF[k];
     cab+=`<div class="cab">Подключён к: <div class="seg">${['ТУЗ','ТУРР'].map(x=>`<button class="${to===x?'on':''}" data-act="set" data-id="${esc(id)}" data-k="dd_to_${k}" data-v="${x}">${x}</button>`).join('')}</div></div>`; }
   if ((k==='T_plc' || k==='R_plc') && v!==0) cab+=plcSubHTML(id, k==='T_plc'?'':'r');
+  if (k==='T_valve' && v!==0) cab+=valveSubHTML(id, v);
   if (PLACE[k] && v===0){ const pv=fv(id,'f:'+PLACE[k]);
     cab+=`<div class="cab">Место под датчик: <div class="seg">${[[1,'есть'],[0,'нет']].map(([x,t])=>`<button class="${pv===x?'on':''} ${pv===x&&x===0?'no':''}" data-act="cab" data-id="${esc(id)}" data-k="${PLACE[k]}" data-v="${x}">${t}</button>`).join('')}</div></div>`; }
   if (it.cab && offCab(id,it.cab)) cab+=`<div class="cab">Кабель: <span class="small">не нужен — ${esc(offCab(id,it.cab))}</span></div>`;
   else if (it.cab){ const cv=fv(id,'f:'+it.cab);
     cab+=`<div class="cab">Кабель: <div class="seg">${[[1,'есть'],[0,'нет']].map(([x,t])=>`<button class="${cv===x?'on':''} ${cv===x&&x===0?'no':''}" data-act="cab" data-id="${esc(id)}" data-k="${it.cab}" data-v="${x}">${t}</button>`).join('')}</div></div>`; }
   return `<div class="it" id="it-${k}"><div class="r">
-   <div class="lb">${lbl}<small>${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&OPT.has(k)?' · не обязательно':''}${own?' (своё)':''}${TUZ_SHARED.has('f:'+k) && tuzGroup(id).length>1?' · общее для '+tuzGroup(id).length+' бл.':''}${old?' · ранее: '+esc(old):''}</small></div>
+   <div class="lb">${lbl}<small>${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&OPT.has(k)?' · не обязательно':''}${own?' (своё)':''}${aioPlus(id,k)?' · + AI/AO: '+aioPlus(id,k):''}${TUZ_SHARED.has('f:'+k) && tuzGroup(id).length>1?' · общее для '+tuzGroup(id).length+' бл.':''}${old?' · ранее: '+esc(old):''}</small></div>
    <div class="ctl"><button class="z" data-act="q0" data-id="${esc(id)}" data-k="${k}" aria-label="Нет">нет</button>
     <button data-act="dec" data-id="${esc(id)}" data-k="${k}" aria-label="Минус">−</button>
     <button class="v ${cls}" data-act="tap" data-id="${esc(id)}" data-k="${k}" aria-label="Отметить">${v===undefined?'—':v}</button>
@@ -601,6 +608,10 @@ function plcSubHTML(id, pre){
    ${ver==='другая'?`<div class="cab">Какая: <input type="text" data-inp="${vk}_txt" data-id="${esc(id)}" value="${esc(fv(id,vk+'_txt')||'')}" style="max-width:160px;min-height:36px"></div>`:''}
    <div class="cab">Подходит: <span class="pill ${ok==='да'?'ok':ok==='нет'?'bad':''}">${ok||(ver?'не указано в настройках':'—')}</span></div></div>`;
 }
+// тип электроклапана: с позиционером 4–20 мА или дискретный (открыт/закрыт)
+const VALVE_TYPES = ['4–20 мА','дискретный','разные'];
+function valveSubHTML(id, v){ const t=fv(id,'valve_type');
+  return `<div class="plcsub"><div class="cab">Тип: ${segHTML('set',id,'valve_type', v>=2?VALVE_TYPES:VALVE_TYPES.slice(0,2), t)}</div>${t==='разные'?`<div class="cab">Как: <input type="text" data-inp="valve_type_txt" data-id="${esc(id)}" value="${esc(fv(id,'valve_type_txt')||'')}" placeholder="напр. 1 — 4–20 мА, 1 — дискр." style="max-width:220px;min-height:36px"></div>`:''}</div>`; }
 const needBtn = () => `<button class="chip ${S.editNeed?'on':''}" data-act="editneed">${S.editNeed?'Готово':'Изменить «надо»'}</button>`;
 const needHint = () => S.editNeed ? '<div class="short" style="background:var(--pri2);color:var(--ink);margin:0 0 6px">Сколько нужно именно на этом блоке. 0 — не нужно совсем. Изменение уходит коллегам при синхронизации.</div>' : '';
 function lastvHTML(id){ const lv=lastVisit(id); return lv ? 'Обход оборудования: <b>'+fmtD(lv.d)+'</b>, '+esc(lv.by) : '<span class="mute">Оборудование ещё не обходили</span>'; }
@@ -619,7 +630,7 @@ function summaryHTML(id){
 // (например, в общем ТУЗ на этот блок нет клапана — ставим 0). ТУРР у каждого блока свой и не трогается.
 const TUZ_EXTRA = ['plc_model','plc_ver','plc_ver_txt','prog_tuz_site','prog_tuz_scada'];
 // общее «железо» одного ТУЗ: меняется сразу во всех связанных блоках. Клапан, кабель расходомеров, датчики, питание в блоке — у каждого блока свои.
-const TUZ_SHARED = new Set(['T_exist','T_cab','T_mast','T_ant','T_antc','T_shpow','T_psu','T_ups220','T_ups24','T_bat24','T_rs','T_rscon','T_plc','T_ai','T_ao','T_sw','T_poe','T_hmi'].map(k=>'f:'+k).concat(['plc_model','plc_ver','plc_ver_txt']));   // программа у каждого блока своя
+const TUZ_SHARED = new Set(['T_exist','T_cab','T_mast','T_ant','T_antc','T_shpow','T_psu','T_ups220','T_ups24','T_bat24','T_rs','T_rscon','T_plc','T_ai','T_ao','T_aio','T_sw','T_poe','T_hmi'].map(k=>'f:'+k).concat(['plc_model','plc_ver','plc_ver_txt']));   // программа у каждого блока своя
 function tuzGroup(id){ const h=tuzHost(id)||id; if (!tuzHost(id) && !tuzMembers(id).length) return [id]; return [h, ...tuzMembers(h)]; }
 const isTuzKey = k => /^f:T_/.test(k) || TUZ_EXTRA.includes(k);
 function tuzRoot(h){ for (let i=0;i<5;i++){ const n=fv(h,'tuz_link'); if(!n || !S.blocks.has(n) || n===h) break; h=n; } return h; }
@@ -800,7 +811,7 @@ async function loadThumbs(){
 }
 function refreshBlockParts(id, k){
   const b=S.blocks.get(id);
-  if (k && ITEM[k]){ const el=document.getElementById('it-'+k); if(el) el.outerHTML=itemHTML(id,b,k); }
+  for (const x of (k==='T_aio' ? ['T_aio','T_ai','T_ao'] : [k])) if (x && ITEM[x]){ const el=document.getElementById('it-'+x); if(el) el.outerHTML=itemHTML(id,b,x); }
   const sum=$('#sum'); if(sum) sum.innerHTML=summaryHTML(id);
   const fl=$('#fillleft'); if(fl) fl.innerHTML=fillLeftHTML(id);
   const lvEl=$('#lastv'); if(lvEl) lvEl.innerHTML=lastvHTML(id);
@@ -808,7 +819,7 @@ function refreshBlockParts(id, k){
   const hb=$('#histbox'); if(hb) hb.innerHTML=historyHTML(id);
   if (wide()) refreshLeft(id);
 }
-const refreshLeft = debounce(id=>{ const left=$('.split .left'); if(!left) return; const y=left.scrollTop, wy=scrollY; left.innerHTML=homeHTML(id)+verFootHTML(); left.scrollTop=y; if (scrollY!==wy) scrollTo(0,wy); }, 250);
+const refreshLeft = debounce(id=>{ const left=$('.split .left'); if(!left) return; const y=left.scrollTop, wy=scrollY; left.innerHTML=homeHTML(id); left.scrollTop=y; if (scrollY!==wy) scrollTo(0,wy); }, 250);
 
 // ---------------- фото ----------------
 // подпись на фото: «ТУЗ 114» / «ТУРР 114» (по категории), остальное — «Блок 114»
@@ -893,13 +904,13 @@ async function viewPhoto(pid, list){
   list = (list && list.length ? list : [pid]).filter(x=>S.photos.get(x) && !(S.photos.get(x).del&&S.photos.get(x).del.v));
   let i=Math.max(0, list.indexOf(pid)); if (!list.length) return;
   const el=document.createElement('div'); el.className='viewer'; document.body.appendChild(el);
-  let u='', bl=null, p=null, tx=null;
+  let u='', bl=null, p=null;
   const saveP=()=>{ dbPut('photos',p.id,p); admSignPhoto(p); };
   async function show(){
     p=S.photos.get(list[i]); if(u){ URL.revokeObjectURL(u); u=''; }
     bl=await dbGet('blobs',p.id); u=bl?URL.createObjectURL(bl):'';
     const n=list.length;
-    el.innerHTML=`<div class="top"><button class="ib" data-v="close" aria-label="Закрыть">${ICON.x}</button>${n>1?`<span class="vcnt">${i+1} / ${n}</span>`:''}${bl?`<button class="ib" data-v="share" aria-label="Поделиться">${ICON.share}</button>`:''}</div>
+    el.innerHTML=`<div class="top"><button class="ib" data-v="close" aria-label="Закрыть">${ICON.x}</button>${n>1?`<span class="vcnt">${i+1} / ${n}</span>`:'<span class="vcnt"></span>'}${bl?`<span class="vz"><button class="ib" data-v="zout" aria-label="Уменьшить">−</button><span class="vzl">100%</span><button class="ib" data-v="zin" aria-label="Увеличить">+</button></span>`:''}${bl?`<button class="ib" data-v="share" aria-label="Поделиться">${ICON.share}</button>`:''}</div>
      <div class="vimg">${bl?`<img src="${u}" alt="">`:'<div style="display:grid;place-items:center;height:100%;color:#aaa">Фото ещё не передано с телефона '+esc(p.by)+'</div>'}
       ${n>1?`<button class="vnav l" data-v="prev" aria-label="Предыдущее">‹</button><button class="vnav r" data-v="next" aria-label="Следующее">›</button>`:''}</div>
      <div class="vb"><div class="small" style="margin-bottom:6px">${esc(p.by)} · ${esc(S.blocks.get(p.block)?.name||'')} · ${esc(catOf(p))} · добавлено ${fmtDT(p.t)}</div>
@@ -908,17 +919,42 @@ async function viewPhoto(pid, list){
      <div class="row2"><input type="text" placeholder="Подпись к фото" value="${esc(p.note.v)}" data-v="note" style="flex:1"><button class="btn bad" data-v="del" style="background:#222">Удалить</button></div></div>`;
     el.querySelector('[data-v=date]').addEventListener('change', e=>{ const v=e.target.value; if(!v) return; const ms=new Date(v).getTime(); if(isNaN(ms)) return; p.taken2={v:ms,t:Date.now()}; saveP(); toast('Дата снимка изменена'); });
     el.querySelector('[data-v=note]').addEventListener('input', debounce(e=>{ p.note={v:e.target.value,t:Date.now()}; saveP(); },400));
+    applyZ();
   }
-  const go2 = d => { if (list.length<2) return; i=(i+d+list.length)%list.length; show(); };
+  // масштаб и сдвиг: колесо мыши / щипок, тянуть — двигать, двойной клик или тап — приблизить/вернуть
+  let z={s:1,x:0,y:0}; const P=new Map(); let st0=null, pinch=null, lastTap=0;
+  const vbox=()=>el.querySelector('.vimg'), vimgEl=()=>el.querySelector('.vimg img');
+  function clampZ(){ const b=vbox(), im=vimgEl(); if(!b||!im) return; const ew=im.offsetWidth, eh=im.offsetHeight, f=im.naturalWidth&&im.naturalHeight?Math.min(ew/im.naturalWidth, eh/im.naturalHeight):1, pw=im.naturalWidth?im.naturalWidth*f:ew, ph=im.naturalHeight?im.naturalHeight*f:eh;
+    const mx=Math.max(0,(pw*z.s-b.clientWidth)/2), my=Math.max(0,(ph*z.s-b.clientHeight)/2); z.x=Math.max(-mx,Math.min(mx,z.x)); z.y=Math.max(-my,Math.min(my,z.y)); }
+  function applyZ(){ if(z.s<=1.001){ z={s:1,x:0,y:0}; } else clampZ(); const im=vimgEl(); if(im) im.style.transform=`translate(${z.x}px,${z.y}px) scale(${z.s})`; el.classList.toggle('zoomed', z.s>1); const zl=el.querySelector('.vzl'); if(zl) zl.textContent=Math.round(z.s*100)+'%'; }
+  function zoomAt(f,cx,cy){ const b=vbox(); if(!b) return; const r=b.getBoundingClientRect(); if(cx==null){ cx=r.left+r.width/2; cy=r.top+r.height/2; }
+    const ox=cx-r.left-r.width/2, oy=cy-r.top-r.height/2, ns=Math.min(8,Math.max(1,z.s*f)), k=ns/z.s; z.x=ox-(ox-z.x)*k; z.y=oy-(oy-z.y)*k; z.s=ns; applyZ(); }
+  const resetZ=()=>{ z={s:1,x:0,y:0}; applyZ(); };
+  el.addEventListener('wheel', e=>{ if(!e.target.closest('.vimg')) return; e.preventDefault(); zoomAt(Math.exp(-e.deltaY*0.0015), e.clientX, e.clientY); }, {passive:false});
+  el.addEventListener('dblclick', e=>{ if(!e.target.closest('.vimg') || e.target.closest('.vnav')) return; if(z.s>1) resetZ(); else zoomAt(2.5, e.clientX, e.clientY); });
+  el.addEventListener('pointerdown', e=>{ const b=e.target.closest('.vimg'); if(!b || e.target.closest('.vnav')) return; try{ b.setPointerCapture(e.pointerId); }catch(_){} P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (P.size===1) st0={x:e.clientX,y:e.clientY,zx:z.x,zy:z.y,t:Date.now(),type:e.pointerType};
+    if (P.size===2){ const [a,c]=[...P.values()]; pinch={d:Math.hypot(a.x-c.x,a.y-c.y), s:z.s}; st0=null; } });
+  el.addEventListener('pointermove', e=>{ if(!P.has(e.pointerId)) return; P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (P.size===2 && pinch){ const [a,c]=[...P.values()], d=Math.hypot(a.x-c.x,a.y-c.y); zoomAt((pinch.s*d/pinch.d)/z.s, (a.x+c.x)/2, (a.y+c.y)/2); }
+    else if (P.size===1 && st0 && z.s>1){ z.x=st0.zx+(e.clientX-st0.x); z.y=st0.zy+(e.clientY-st0.y); applyZ(); } });
+  const endP=e=>{ if(!P.has(e.pointerId)) return; P.delete(e.pointerId); if (P.size<2) pinch=null;
+    if (P.size===0 && st0){ const dx=e.clientX-st0.x, dy=e.clientY-st0.y, dt=Date.now()-st0.t;
+      if (z.s<=1 && Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) go2(dx<0?1:-1);
+      else if (st0.type!=='mouse' && Math.abs(dx)<10 && Math.abs(dy)<10 && dt<300){ if (Date.now()-lastTap<320){ if(z.s>1) resetZ(); else zoomAt(2.5,e.clientX,e.clientY); lastTap=0; } else lastTap=Date.now(); }
+      st0=null; } };
+  el.addEventListener('pointerup', endP); el.addEventListener('pointercancel', endP);
+  const go2 = d => { if (list.length<2) return; i=(i+d+list.length)%list.length; z={s:1,x:0,y:0}; show(); };
   const close=()=>{ if(u) URL.revokeObjectURL(u); el.remove(); document.removeEventListener('keydown',onKey); if (S.fill && p && list.includes(S.fill.pid)) S.fill.pid=p.id; render(); };
   const onKey=e=>{ if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) { if(e.key==='Escape') e.target.blur(); return; }
     if (!$('#modal').hidden) return;
+    if (e.key==='+' || e.key==='='){ e.preventDefault(); zoomAt(1.4); return; } if (e.key==='-' || e.key==='_'){ e.preventDefault(); zoomAt(1/1.4); return; } if (e.key==='0'){ resetZ(); return; }
     if (e.key==='Escape') close(); else if (e.key==='ArrowRight'){ e.preventDefault(); go2(1); } else if (e.key==='ArrowLeft'){ e.preventDefault(); go2(-1); } };
   document.addEventListener('keydown',onKey);
-  el.addEventListener('touchstart', e=>{ if (e.target.closest('.vimg') && e.touches.length===1) tx=[e.touches[0].clientX, e.touches[0].clientY]; else tx=null; }, {passive:true});
-  el.addEventListener('touchend', e=>{ if(!tx) return; const t0=e.changedTouches[0], dx=t0.clientX-tx[0], dy=t0.clientY-tx[1]; tx=null; if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) go2(dx<0?1:-1); }, {passive:true});
   el.addEventListener('click', async e=>{ const t=e.target.closest('[data-v]'); if(!t) return;
     if (t.dataset.v==='close') close();
+    if (t.dataset.v==='zin') zoomAt(1.4);
+    if (t.dataset.v==='zout') zoomAt(1/1.4);
     if (t.dataset.v==='prev') go2(-1);
     if (t.dataset.v==='next') go2(1);
     if (t.dataset.v==='cat'){ p.cat={v:t.dataset.c,t:Date.now()}; saveP(); el.querySelectorAll('[data-v=cat]').forEach(b=>{ const on=b.dataset.c===catOf(p); b.classList.toggle('on',on); b.style.background=on?'':'#222'; b.style.color=on?'':'#eee'; }); }
@@ -1815,7 +1851,7 @@ function gdCell(b, k){
   if ((k.startsWith('T_') || k==='UPS') && fv(id,'f:T_exist')===0) return {v:'—',s:15};
   if (k==='UPS' || k==='RUPS'){ const a=(k==='UPS'?['T_ups220','T_ups24','T_bat24']:['R_ups','R_ups24','R_bat24']).map(x=>fv(id,'f:'+x)).filter(x=>x!==undefined); return !a.length?{v:'',s:8}:Math.max(...a)>=1?{v:'есть',s:8}:{v:'нет',s:14}; }
   const n=need(b,k); if (n===0) return {v:'—',s:15};
-  const v=fv(id,'f:'+k); if (v===undefined) return {v:'',s:8};
+  const v=effV(id,k); if (v===undefined) return {v:'',s:8};
   if (v===0) return {v:'нет',s:14};
   if ((k==='T_plc' || k==='R_plc') && plcOk(fv(id, k==='T_plc'?'plc_ver':'rplc_ver'))==='нет') return {v:'не подходит',s:14};
   if (v>=n) return {v:'есть',s:8};
@@ -1855,17 +1891,17 @@ function rowData(b){
   const id=b.id, lv=lastVisit(id), gg=gaps(id), sh=gg.bad;
   return {id:b.id, n:b.n, name:b.name, zal:b.zal, extr:b.extr, extr_txt:b.extr_txt, acid:b.acid||0, prog:progShort(id), p1:progVal(id,'prog_tuz_site')||'', p2:progVal(id,'prog_tuz_scada')||'', p3:progVal(id,'prog_turr_site')||'', p4:progVal(id,'prog_turr_scada')||'', plast:(lastVisit(id,'prog')||{}).d||'', last:lv?lv.d:'', by:lv?lv.by:'',
     pct:Math.round(progress(id)*100), model:fv(id,'plc_model')||'', ver:(fv(id,'plc_ver')==='другая'?fv(id,'plc_ver_txt'):fv(id,'plc_ver'))||'', ok:plcOk(fv(id,'plc_ver')),
-    rmodel:fv(id,'rplc_model')||'', rver:(fv(id,'rplc_ver')==='другая'?fv(id,'rplc_ver_txt'):fv(id,'rplc_ver'))||'', fmtz:fv(id,'fm_total_tuz')??'', fmtr:fv(id,'fm_total_turr')??'',
+    rmodel:fv(id,'rplc_model')||'', rver:(fv(id,'rplc_ver')==='другая'?fv(id,'rplc_ver_txt'):fv(id,'rplc_ver'))||'', vt:(fv(id,'valve_type')==='разные'&&fv(id,'valve_type_txt')?'разные: '+fv(id,'valve_type_txt'):fv(id,'valve_type'))||'', fmtz:fv(id,'fm_total_tuz')??'', fmtr:fv(id,'fm_total_turr')??'',
     link:{1:'есть',0:'нет'}[fv(id,'f:L_cab')]||'', dist:fv(id,'dist')??'', turr:fv(id,'turr_need')||'', fmz:fv(id,'fm_tuz')??'', fmr:fv(id,'fm_turr')??'',
     short:sh.join('; '), want:gg.want.join('; '), result:fv(id,'result')||'', note:fv(id,'result_note')||'', cmz:fv(id,'cm_tuz')||'', cmr:fv(id,'cm_turr')||'', photos:photosOf(id).length};
 }
 function csvText(){
-  const H=['№','Блок','Залежь','Извлечено %','H2SO4 т','Прогр. ТУЗ на месте','Прогр. ТУЗ SCADA','Прогр. ТУРР на месте','Прогр. ТУРР SCADA','Программа проверена','Обход оборудования','Кто','Заполнено %','ПЛК','Версия','Подходит','ПЛК ТУРР','Версия ТУРР','Кабель ТУРР-ТУЗ','Расстояние м','ШУ ТУРР необходим','Расх. всего ТУЗ','Расх. всего ТУРР','Расх. не подх. ТУЗ','Расх. не подх. ТУРР','Не хватает','Желательно','Итог','Что мешает','Комментарий ТУЗ','Комментарий ТУРР','Фото шт'];
+  const H=['№','Блок','Залежь','Извлечено %','H2SO4 т','Прогр. ТУЗ на месте','Прогр. ТУЗ SCADA','Прогр. ТУРР на месте','Прогр. ТУРР SCADA','Программа проверена','Обход оборудования','Кто','Заполнено %','ПЛК','Версия','Подходит','ПЛК ТУРР','Версия ТУРР','Тип клапана','Кабель ТУРР-ТУЗ','Расстояние м','ШУ ТУРР необходим','Расх. всего ТУЗ','Расх. всего ТУРР','Расх. не подх. ТУЗ','Расх. не подх. ТУРР','Не хватает','Желательно','Итог','Что мешает','Комментарий ТУЗ','Комментарий ТУРР','Фото шт'];
   const ids=ALLROWS().flatMap(a=>[a[0], ...(a[4]?[a[4]]:[]), ...(PLACE[a[0]]?[PLACE[a[0]]]:[])]);
   const q=v=>{ const s=String(v??''); return /[;"\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
   const lines=[[...H, ...ids.map(k=>fieldLabel('f:'+k))].map(q).join(';')];
   for (const b of blockList()){ const r=rowData(b);
-    lines.push([r.n,r.name,r.zal,r.extr!=null?fmtNum(r.extr):r.extr_txt,fmtNum(r.acid),r.p1,r.p2,r.p3,r.p4,fmtD(r.plast),fmtD(r.last),r.by,r.pct,r.model,r.ver,r.ok,r.rmodel,r.rver,r.link,r.dist,r.turr,r.fmtz,r.fmtr,r.fmz,r.fmr,r.short,r.want,r.result,r.note,r.cmz,r.cmr,r.photos,
+    lines.push([r.n,r.name,r.zal,r.extr!=null?fmtNum(r.extr):r.extr_txt,fmtNum(r.acid),r.p1,r.p2,r.p3,r.p4,fmtD(r.plast),fmtD(r.last),r.by,r.pct,r.model,r.ver,r.ok,r.rmodel,r.rver,r.vt,r.link,r.dist,r.turr,r.fmtz,r.fmtr,r.fmz,r.fmr,r.short,r.want,r.result,r.note,r.cmz,r.cmr,r.photos,
       ...ids.map(k=>fv(b.id,'f:'+k)??'')].map(q).join(';')); }
   return '﻿'+lines.join('\r\n');
 }
@@ -1966,6 +2002,9 @@ document.addEventListener('click', async e=>{
     case 'fexit': S.fill=null; render(); break;
     case 'phsrc': S.phSrc=S.phSrc||{}; S.phSrc[id]=k; { const pc=$('#phcard'); if(pc){ pc.innerHTML=photoCardHTML(id); loadThumbs(); } } break;
     case 'fsrc': if(S.fill){ S.fill.src=k; S.fill.cat=null; S.fill.pid=null; const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); } } break;
+    case 'verinfo': { const L=S.latest, up=(L && verNewer(L,APP_VER)) || S.updReady;
+      if (up){ toast('Обновляю…'); try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){} setTimeout(()=>location.reload(), 1200); }
+      else toast(`Версия ${APP_VER}`+(L?' — последняя':navigator.onLine?' — проверяю…':' — нет интернета, проверить нельзя')); if(!L) checkLatest(); break; }
     case 'appupd': toast('Обновляю…'); try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){} setTimeout(()=>location.reload(), 1200); break;
     case 'tzpick': tuzPick(id); break;
     case 'tzpull': tuzPull(id, k); break;
@@ -2077,7 +2116,7 @@ let lastWide=null; window.addEventListener('resize', debounce(()=>{ if(wide()!==
 (async()=>{
   try{ await load(); }catch(e){ $('#view').innerHTML='<div class="card">Не удалось открыть хранилище: '+esc(e.message)+'</div>'; return; }
   if (SOLO && !S.blocks.size){ try{ const z=await zipBlob([{name:'data.json', data:document.getElementById('startData').textContent}]); await importFiles([new File([z],'стартовый пакет.zip',{type:'application/zip'})]); }catch(e){ console.error(e); } }
-  lastWide=wide(); render();
+  lastWide=wide(); render(); updVer();
   const unfinished=await dbGet('kv','importing');
   if (unfinished){ await dbDel('kv','importing'); infoBox(`<h3>Приём файла не завершился</h3><div>Файл «${esc(unfinished.name)}» (${fmtDT(unfinished.at)}) был принят не до конца — например, приложение закрылось или погас экран. Примите этот файл ещё раз: уже принятое не задвоится, добавится только недостающее.</div>`); }
   else if (S.memMode) infoBox(`<h3>Хранилище браузера недоступно</h3><div>Отметки и поля сохраняются в упрощённом режиме, но <b>фото пропадут после закрытия</b>. Чаще жмите «Отправить мои данные». Лучше открыть приложение в Chrome.<div class="small mute" style="margin-top:6px">${esc(S.memMode)}</div></div>`);
