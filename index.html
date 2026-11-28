@@ -63,6 +63,7 @@ textarea{min-height:70px;resize:vertical}
 .tzr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.tzr.eq{opacity:.55}label.tzc{display:flex!important;gap:8px;align-items:flex-start;flex:1;min-width:0}.tzc>span{display:grid}
 .tzc input{width:20px;height:20px;margin-top:2px;flex:none}.tzs{display:flex;align-items:center;gap:8px;flex:none}.tzs b{min-width:18px;text-align:center}
 .verfoot{display:grid;gap:6px;justify-items:center;margin:14px 0 6px;font-size:11px;color:var(--mute)}.verup{border:0;border-radius:14px;padding:6px 12px;background:var(--pri);color:#fff;font-size:12px;font-weight:600}
+.srcchips{margin-bottom:6px}.srcchips .chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .fillbar{position:sticky;top:var(--barh,60px);z-index:15;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:8px;margin:0 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .fl-big{position:relative;margin-bottom:6px}.fl-big img{display:block;width:100%;height:27vh;object-fit:contain;background:#111;border-radius:10px;cursor:zoom-in}
 .fl-big span{display:block;font-size:12px;color:var(--mute);margin-top:3px}.fl-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px}
@@ -174,10 +175,13 @@ textarea{min-height:70px;resize:vertical}
 @media(min-width:700px){#modal{align-items:center}.sheet{border-radius:18px}}
 .sheet h3{margin:0 0 10px;font-size:19px}
 .viewer{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+.viewer .vimg{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer .vnav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:26px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:34px;line-height:1;cursor:pointer}.viewer .vnav.l{left:10px}.viewer .vnav.r{right:10px}
+.viewer .vcnt{color:#ddd;font-size:14px;font-weight:600;margin:auto}
 .viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
 .viewer .vb{background:#111;color:#eee;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .viewer .vb input{background:#222;border-color:#333;color:#eee}
-.viewer .top{position:absolute;top:0;right:0;left:0;display:flex;justify-content:space-between;padding:8px;padding-top:max(8px,env(safe-area-inset-top))}
+.viewer .top{position:absolute;z-index:2;top:0;right:0;left:0;display:flex;justify-content:space-between;padding:8px;padding-top:max(8px,env(safe-area-inset-top))}
 .viewer .top .ib{background:rgba(0,0,0,.5)}
 #toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
@@ -219,7 +223,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.24';
+const APP_VER = '1.26';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -607,7 +611,8 @@ function summaryHTML(id){
   return `<div class="row2 small"><span class="b">Заполнено ${Math.round(p*100)}%</span><div class="prog" style="flex:1;margin:0"><i style="width:${Math.round(p*100)}%"></i></div></div>`+
    (sh.length ? `<div class="short"><b>Не хватает:</b> ${esc(sh.join('; '))}</div>` : (done ? '<div class="okbox">Всё необходимое есть</div>' : ''))+
    (g.want.length ? `<div class="want"><b>Желательно:</b> ${esc(g.want.join('; '))}</div>` : '')+
-   (nf && !fillOn(id) ? `<div class="todo2"><span>${fi.t}</span><span class="row2"><button class="vbtn" data-act="fenter" data-id="${esc(id)}">${ICON.img} Заполнить по фото</button><button class="vbtn" data-act="filled" data-id="${esc(id)}">${ICON.check} всё заполнено</button></span></div>` : '');
+   (nf && !fillOn(id) ? `<div class="todo2"><span>${fi.t}</span><span class="row2"><button class="vbtn" data-act="fenter" data-id="${esc(id)}">${ICON.img} Заполнить по фото</button><button class="vbtn" data-act="filled" data-id="${esc(id)}">${ICON.check} всё заполнено</button></span></div>` : '')
+    + (!nf && !fillOn(id) && fillLeft(id) && relBlocks(id).some(x=>x!==id && photosOf(x).length) ? `<div class="todo2"><span>Есть фото общего ТУЗ в ${relBlocks(id).filter(x=>x!==id && photosOf(x).length).map(bname).join(', ')}.</span><span class="row2"><button class="vbtn" data-act="fenter" data-id="${esc(id)}">${ICON.img} Заполнить по фото</button></span></div>` : '');
 }
 // ---------------- общий ТУЗ на несколько блоков ----------------
 // Блок можно связать с ТУЗ другого блока: данные ТУЗ подтягиваются оттуда, перед записью их можно поправить
@@ -627,6 +632,10 @@ function tuzKeysOf(h){ const ks=new Set(Object.keys(st(h).f).filter(k=>isTuzKey(
 const hostNewer = id => { const h=tuzHost(id); if(!h) return false; const lt=st(id).f.tuz_link.t; return tuzKeysOf(h).some(k=>(st(h).f[k]||{t:0}).t>lt && jv(tuzVal(h,k))!==jv(tuzVal(id,k))); };
 const sharedHints = b => String(b.shared||'').split(/[,;]\s*/).map(x=>x.trim()).filter(x=>x && S.blocks.has(x));
 const bname = id => (S.blocks.get(id)||{name:id}).name;
+// блоки с общим ТУЗ (связанные или по старым данным) — чтобы смотреть их фото, не переходя туда
+function relBlocks(id){ const b=S.blocks.get(id); const L=[id, ...tuzGroup(id), ...(b?sharedHints(b):[])]; return [...new Set(L)].filter(x=>S.blocks.has(x)); }
+function srcChips(id, cur, act){ const R=relBlocks(id).filter(x=>x===id || photosOf(x).length); if (R.length<2) return '';
+  return `<div class="chips srcchips">${R.map(x=>`<button class="chip ${cur===x?'on':''}" data-act="${act}" data-id="${esc(id)}" data-k="${esc(x)}">${x===id?'Этот блок':esc(bname(x))} · ${photosOf(x).length}</button>`).join('')}</div>`; }
 function tuzLinkHTML(id){ const b=S.blocks.get(id), h=tuzHost(id), mem=tuzMembers(id);
   if (h) return `<div class="note lk"><div>ТУЗ общий с <b>${esc(bname(h))}</b> — данные ТУЗ взяты оттуда ${fmtD(dstr(st(id).f.tuz_link.t))}. Общее (ШУ, ПЛК, модули, антенна, питание ШУ) меняется сразу в обоих; клапан, кабель расходомеров и датчики — у каждого блока свои.${hostNewer(id)?' <b>Там есть изменения новее.</b>':''}</div>
     <div class="row2"><button class="vbtn" data-act="tzpull" data-id="${esc(id)}" data-k="${esc(h)}">Подтянуть снова</button><button class="vbtn" data-act="tzoff" data-id="${esc(id)}">Отвязать</button></div></div>`;
@@ -674,7 +683,7 @@ function rowDone(id,k){ const it=ITEM[k];
   if (fv(id,'f:'+k)===undefined) return false;
   return !it.cab || !!offCab(id,it.cab) || fv(id,'f:'+it.cab)!==undefined; }
 function enterFill(id){ const hide=new Set(); for (const k in ITEM) if (rowDone(id,k)) hide.add(k);
-  const ph=photosOf(id); S.fill={id, hide, pid: ph.length ? ph[0].id : null}; }
+  const ph=photosOf(id), src=ph.length ? id : (relBlocks(id).find(x=>x!==id && photosOf(x).length)||id); S.fill={id, hide, src, pid:null}; }
 function leftKeys(id){ const L=applicable(id).filter(k=>fv(id,'f:'+k)===undefined); if(!fv(id,'turr_need')) L.push('turr_need'); return L; }
 const leftLabel = k => k==='turr_need' ? 'ШУ в ТУРР необходим?' : k==='L_cab' ? 'Кабель ТУРР – ТУЗ' : CABLE_OF[k] ? 'Кабель: '+ITEM[CABLE_OF[k]].lb : ITEM[k] ? (ITEM[k].sec==='ТУРР'?'ТУРР: ':'')+ITEM[k].lb : fieldLabel('f:'+k);
 function fillLeftHTML(id){ const L=leftKeys(id);
@@ -682,16 +691,18 @@ function fillLeftHTML(id){ const L=leftKeys(id);
   return L.length ? `<div class="fl-h">Осталось: ${L.length}${btns}</div><div class="fl-ch">${L.map(k=>`<button class="chip" data-act="fgo" data-k="${esc(k)}">${esc(leftLabel(k))}</button>`).join('')}</div>`
     : `<div class="fl-h ok">Всё заполнено${btns}</div>`; }
 function fillBarHTML(id){
-  const all=photosOf(id), cats=PHOTO_CATS.filter(c=>all.some(p=>catOf(p)===c));
+  const src = S.fill.src && relBlocks(id).includes(S.fill.src) ? S.fill.src : id;
+  const all=photosOf(src), cats=PHOTO_CATS.filter(c=>all.some(p=>catOf(p)===c));
   if (!cats.includes(S.fill.cat)) S.fill.cat = cats.includes(S.set.curCat) ? S.set.curCat : cats[0];
   const L=all.filter(p=>catOf(p)===S.fill.cat);
   if (!L.some(p=>p.id===S.fill.pid)) S.fill.pid = L.length ? L[0].id : null;
+  S.fill.list=L.map(p=>p.id);
   const cur=S.fill.pid && S.photos.get(S.fill.pid), i=L.findIndex(p=>p.id===S.fill.pid);
-  return `<div class="fillbar" id="fillbar">
+  return `<div class="fillbar" id="fillbar">${srcChips(id, src, 'fsrc')}
    ${cats.length ? `<div class="fl-cats">${cats.map(c=>`<button class="chip ${S.fill.cat===c?'on':''}" data-act="fcat" data-k="${esc(c)}">${esc(c)} ${all.filter(p=>catOf(p)===c).length}</button>`).join('')}${S.fill.hidePic?`<button class="chip" data-act="fpic" data-k="show">показать фото</button>`:''}</div>` : '<div class="small mute">Фото нет</div>'}
    ${cur && !S.fill.hidePic ? `<div class="fl-big">${cur.noBlob?'<div class="nob" style="height:27vh;display:grid;place-items:center">фото ещё не передано</div>':`<img data-full="${esc(cur.id)}" alt="Фото" data-act="pview" data-pid="${esc(cur.id)}">`}
      ${L.length>1?`<button class="fl-nav l" data-act="fstep" data-k="-1" aria-label="Предыдущее">‹</button><button class="fl-nav r" data-act="fstep" data-k="1" aria-label="Следующее">›</button>`:''}
-     <span>${i+1} из ${L.length} · ${fmtD(dstr(pdate(cur)))}${cur.note&&cur.note.v?' · '+esc(cur.note.v):''} · нажмите — во весь экран</span><button class="fl-x" data-act="fpic" data-k="hide" aria-label="Скрыть фото">✕</button></div>` : ''}
+     <span>${src!==id?'<b>'+esc(bname(src))+'</b> · ':''}${i+1} из ${L.length} · ${fmtD(dstr(pdate(cur)))}${cur.note&&cur.note.v?' · '+esc(cur.note.v):''} · нажмите — во весь экран</span><button class="fl-x" data-act="fpic" data-k="hide" aria-label="Скрыть фото">✕</button></div>` : ''}
    <div id="fillleft">${fillLeftHTML(id)}</div></div>`; }
 async function loadFull(){ for (const img of document.querySelectorAll('img[data-full]')){ const bl=await dbGet('blobs',img.dataset.full); if(!bl) continue; const u=URL.createObjectURL(bl); img.onload=()=>URL.revokeObjectURL(u); img.src=u; } }
 const secRows = (id,b,L) => { const h=L.map(a=>itemHTML(id,b,a[0])).join(''); return h || (fillOn(id) && !(L===TURR && !turrNeeded(id)) ? '<div class="small mute">Здесь всё заполнено</div>' : ''); };
@@ -748,17 +759,19 @@ function blockHTML(id){
   <div class="card"><div class="sec">ИСТОРИЯ</div><div id="histbox">${historyHTML(id)}</div></div>`;
 }
 function photoCardHTML(id){
-  const all=photosOf(id), cat=S.phCat||S.set.curCat||'ТУЗ', dsel=S.phDate||'';
+  const src = S.phSrc && S.phSrc[id] && relBlocks(id).includes(S.phSrc[id]) ? S.phSrc[id] : id, other = src!==id;
+  const all=photosOf(src), cat=S.phCat||S.set.curCat||'ТУЗ', dsel=S.phDate||'';
   const byCat = cat==='Все' ? all : all.filter(p=>catOf(p)===cat);
   const dates=[...new Set(byCat.map(p=>dstr(pdate(p))))].sort().reverse();
   const L = dsel && dates.includes(dsel) ? byCat.filter(p=>dstr(pdate(p))===dsel) : byCat;
   const cnt=c=>all.filter(p=>catOf(p)===c).length, yr=new Date().getFullYear();
   const dlabel=d=>fmtD(d).slice(0,5)+(+d.slice(0,4)!==yr?'.'+d.slice(2,4):'');
   const groups=[]; for (const p of L){ const d=dstr(pdate(p)); let g=groups[groups.length-1]; if(!g||g.d!==d){ g={d,list:[]}; groups.push(g); } g.list.push(p); }
-  return `<div class="sec">ФОТО</div>
+  return `<div class="sec">ФОТО</div>${srcChips(id, src, 'phsrc')}
+   ${other?`<div class="small mute" style="margin:2px 0 6px">Фото блока <b>${esc(bname(src))}</b> (общий ТУЗ) — только просмотр. Новые фото этого блока — во вкладке «Этот блок».</div>`:''}
    <div class="chips" style="flex-wrap:wrap"><button class="chip ${cat==='Все'?'on':''}" data-act="phcat" data-k="Все">Все ${all.length}</button>${PHOTO_CATS.map(c=>`<button class="chip ${cat===c?'on':''}" data-act="phcat" data-k="${esc(c)}">${esc(c)}${cnt(c)?' '+cnt(c):''}</button>`).join('')}</div>
    ${dates.length>1?`<div class="chips dchips"><button class="chip ${!dsel||!dates.includes(dsel)?'on':''}" data-act="phdate" data-k="">Все даты</button>${dates.map(d=>`<button class="chip ${dsel===d?'on':''}" data-act="phdate" data-k="${d}">${dlabel(d)}</button>`).join('')}</div>`:''}
-   ${cat==='Все' ? '<div class="small mute" style="margin:2px 0 6px">Чтобы снять фото, выберите категорию.</div>'
+   ${other ? '' : cat==='Все' ? '<div class="small mute" style="margin:2px 0 6px">Чтобы снять фото, выберите категорию.</div>'
     : `<div class="row2"><button class="btn pri" data-act="cam" data-id="${esc(id)}" style="flex:1">${ICON.cam} Снять · ${esc(cat)}</button><button class="btn" data-act="gal" data-id="${esc(id)}" style="flex:1">${ICON.img} Из галереи</button></div>`}
    <div id="ph">${groups.map(g=>`<div class="phd">${fmtD(g.d)} · ${g.list.length} фото</div><div class="ph">${g.list.map(photoTile).join('')}</div>`).join('')}</div>
    ${L.length?'':`<div class="small mute" style="margin-top:6px">${cat==='Все'?'Фото пока нет.':'В категории «'+esc(cat)+'» фото нет.'}</div>`}
@@ -793,8 +806,9 @@ function refreshBlockParts(id, k){
   const lvEl=$('#lastv'); if(lvEl) lvEl.innerHTML=lastvHTML(id);
   const lpEl=$('#lastp'); if(lpEl) lpEl.innerHTML=lastpHTML(id);
   const hb=$('#histbox'); if(hb) hb.innerHTML=historyHTML(id);
-  if (wide()){ const old=document.querySelector(`.blk[data-id="${CSS.escape(id)}"]`); if(old) old.outerHTML=cardHTML(b,id); }
+  if (wide()) refreshLeft(id);
 }
+const refreshLeft = debounce(id=>{ const left=$('.split .left'); if(!left) return; const y=left.scrollTop, wy=scrollY; left.innerHTML=homeHTML(id)+verFootHTML(); left.scrollTop=y; if (scrollY!==wy) scrollTo(0,wy); }, 250);
 
 // ---------------- фото ----------------
 // подпись на фото: «ТУЗ 114» / «ТУРР 114» (по категории), остальное — «Блок 114»
@@ -875,29 +889,44 @@ function askPhotoDate(list){
     m.onclick=null; closeModal(); render(); };
 }
 const toLocalInput = ms => { const d=new Date(ms); return dstr(ms)+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); };
-async function viewPhoto(pid){
-  const p=S.photos.get(pid); if(!p) return;
-  const bl = await dbGet('blobs',pid);
-  const u = bl ? URL.createObjectURL(bl) : '';
-  const el=document.createElement('div'); el.className='viewer';
-  el.innerHTML=`<div class="top"><button class="ib" data-v="close" aria-label="Закрыть">${ICON.x}</button>${bl?`<button class="ib" data-v="share" aria-label="Поделиться">${ICON.share}</button>`:''}</div>
-   ${bl?`<img src="${u}" alt="">`:'<div style="flex:1;display:grid;place-items:center;color:#aaa">Фото ещё не передано с телефона '+esc(p.by)+'</div>'}
-   <div class="vb"><div class="small" style="margin-bottom:6px">${esc(p.by)} · ${esc(S.blocks.get(p.block)?.name||'')} · добавлено ${fmtDT(p.t)}</div>
-   <div class="row2" style="margin-bottom:8px"><label class="small" for="vDate" style="flex:none">Дата снимка</label><input type="datetime-local" id="vDate" data-v="date" value="${toLocalInput(pdate(p))}" style="flex:1;color-scheme:dark;background:#222;border-color:#333;color:#eee"></div>
-   <div class="chips">${PHOTO_CATS.map(c=>`<button class="chip ${catOf(p)===c?'on':''}" data-v="cat" data-c="${esc(c)}" style="background:${catOf(p)===c?'':'#222'};color:${catOf(p)===c?'':'#eee'};border-color:#333">${esc(c)}</button>`).join('')}</div>
-   <div class="row2"><input type="text" placeholder="Подпись к фото" value="${esc(p.note.v)}" data-v="note" style="flex:1"><button class="btn bad" data-v="del" style="background:#222">Удалить</button></div></div>`;
-  document.body.appendChild(el);
-  const close=()=>{ if(u) URL.revokeObjectURL(u); el.remove(); document.removeEventListener('keydown',onKey); render(); };
-  const onKey=e=>{ if(e.key==='Escape') close(); }; document.addEventListener('keydown',onKey);
+async function viewPhoto(pid, list){
+  list = (list && list.length ? list : [pid]).filter(x=>S.photos.get(x) && !(S.photos.get(x).del&&S.photos.get(x).del.v));
+  let i=Math.max(0, list.indexOf(pid)); if (!list.length) return;
+  const el=document.createElement('div'); el.className='viewer'; document.body.appendChild(el);
+  let u='', bl=null, p=null, tx=null;
   const saveP=()=>{ dbPut('photos',p.id,p); admSignPhoto(p); };
+  async function show(){
+    p=S.photos.get(list[i]); if(u){ URL.revokeObjectURL(u); u=''; }
+    bl=await dbGet('blobs',p.id); u=bl?URL.createObjectURL(bl):'';
+    const n=list.length;
+    el.innerHTML=`<div class="top"><button class="ib" data-v="close" aria-label="Закрыть">${ICON.x}</button>${n>1?`<span class="vcnt">${i+1} / ${n}</span>`:''}${bl?`<button class="ib" data-v="share" aria-label="Поделиться">${ICON.share}</button>`:''}</div>
+     <div class="vimg">${bl?`<img src="${u}" alt="">`:'<div style="display:grid;place-items:center;height:100%;color:#aaa">Фото ещё не передано с телефона '+esc(p.by)+'</div>'}
+      ${n>1?`<button class="vnav l" data-v="prev" aria-label="Предыдущее">‹</button><button class="vnav r" data-v="next" aria-label="Следующее">›</button>`:''}</div>
+     <div class="vb"><div class="small" style="margin-bottom:6px">${esc(p.by)} · ${esc(S.blocks.get(p.block)?.name||'')} · ${esc(catOf(p))} · добавлено ${fmtDT(p.t)}</div>
+     <div class="row2" style="margin-bottom:8px"><label class="small" for="vDate" style="flex:none">Дата снимка</label><input type="datetime-local" id="vDate" data-v="date" value="${toLocalInput(pdate(p))}" style="flex:1;color-scheme:dark;background:#222;border-color:#333;color:#eee"></div>
+     <div class="chips">${PHOTO_CATS.map(c=>`<button class="chip ${catOf(p)===c?'on':''}" data-v="cat" data-c="${esc(c)}" style="background:${catOf(p)===c?'':'#222'};color:${catOf(p)===c?'':'#eee'};border-color:#333">${esc(c)}</button>`).join('')}</div>
+     <div class="row2"><input type="text" placeholder="Подпись к фото" value="${esc(p.note.v)}" data-v="note" style="flex:1"><button class="btn bad" data-v="del" style="background:#222">Удалить</button></div></div>`;
+    el.querySelector('[data-v=date]').addEventListener('change', e=>{ const v=e.target.value; if(!v) return; const ms=new Date(v).getTime(); if(isNaN(ms)) return; p.taken2={v:ms,t:Date.now()}; saveP(); toast('Дата снимка изменена'); });
+    el.querySelector('[data-v=note]').addEventListener('input', debounce(e=>{ p.note={v:e.target.value,t:Date.now()}; saveP(); },400));
+  }
+  const go2 = d => { if (list.length<2) return; i=(i+d+list.length)%list.length; show(); };
+  const close=()=>{ if(u) URL.revokeObjectURL(u); el.remove(); document.removeEventListener('keydown',onKey); if (S.fill && p && list.includes(S.fill.pid)) S.fill.pid=p.id; render(); };
+  const onKey=e=>{ if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) { if(e.key==='Escape') e.target.blur(); return; }
+    if (!$('#modal').hidden) return;
+    if (e.key==='Escape') close(); else if (e.key==='ArrowRight'){ e.preventDefault(); go2(1); } else if (e.key==='ArrowLeft'){ e.preventDefault(); go2(-1); } };
+  document.addEventListener('keydown',onKey);
+  el.addEventListener('touchstart', e=>{ if (e.target.closest('.vimg') && e.touches.length===1) tx=[e.touches[0].clientX, e.touches[0].clientY]; else tx=null; }, {passive:true});
+  el.addEventListener('touchend', e=>{ if(!tx) return; const t0=e.changedTouches[0], dx=t0.clientX-tx[0], dy=t0.clientY-tx[1]; tx=null; if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) go2(dx<0?1:-1); }, {passive:true});
   el.addEventListener('click', async e=>{ const t=e.target.closest('[data-v]'); if(!t) return;
     if (t.dataset.v==='close') close();
+    if (t.dataset.v==='prev') go2(-1);
+    if (t.dataset.v==='next') go2(1);
     if (t.dataset.v==='cat'){ p.cat={v:t.dataset.c,t:Date.now()}; saveP(); el.querySelectorAll('[data-v=cat]').forEach(b=>{ const on=b.dataset.c===catOf(p); b.classList.toggle('on',on); b.style.background=on?'':'#222'; b.style.color=on?'':'#eee'; }); }
-    if (t.dataset.v==='del'){ if(await confirmBox('Удалить это фото?','Удалить')){ p.del={v:1,t:Date.now()}; saveP(); dbDel('blobs',p.id); dbDel('thumbs',p.id); close(); toast('Фото удалено'); } }
+    if (t.dataset.v==='del'){ if(await confirmBox('Удалить это фото?','Удалить')){ p.del={v:1,t:Date.now()}; saveP(); dbDel('blobs',p.id); dbDel('thumbs',p.id); toast('Фото удалено');
+        list.splice(i,1); if (!list.length) close(); else { if (i>=list.length) i=0; show(); } } }
     if (t.dataset.v==='share'){ await shareOrSave(bl, safeName(`${S.blocks.get(p.block)?.name} ${fmtDT(p.t)}`)+'.jpg', 'image/jpeg', true); }
   });
-  el.querySelector('[data-v=date]').addEventListener('change', e=>{ const v=e.target.value; if(!v) return; const ms=new Date(v).getTime(); if(isNaN(ms)) return; p.taken2={v:ms,t:Date.now()}; saveP(); toast('Дата снимка изменена'); });
-  el.querySelector('[data-v=note]').addEventListener('input', debounce(e=>{ p.note={v:e.target.value,t:Date.now()}; saveP(); },400));
+  await show();
 }
 let persistAsked=false;
 async function persistAsk(){ if(persistAsked) return; persistAsked=true; try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){} }
@@ -1935,6 +1964,8 @@ document.addEventListener('click', async e=>{
     case 'open': if (S.filter==='todo') enterFill(id); else if (S.fill && S.fill.id!==id) S.fill=null; go('b-'+encodeURIComponent(id)); break;
     case 'fenter': enterFill(id); render(); scrollTo(0,0); break;
     case 'fexit': S.fill=null; render(); break;
+    case 'phsrc': S.phSrc=S.phSrc||{}; S.phSrc[id]=k; { const pc=$('#phcard'); if(pc){ pc.innerHTML=photoCardHTML(id); loadThumbs(); } } break;
+    case 'fsrc': if(S.fill){ S.fill.src=k; S.fill.cat=null; S.fill.pid=null; const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); } } break;
     case 'appupd': toast('Обновляю…'); try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){} setTimeout(()=>location.reload(), 1200); break;
     case 'tzpick': tuzPick(id); break;
     case 'tzpull': tuzPull(id, k); break;
@@ -1986,7 +2017,10 @@ document.addEventListener('click', async e=>{
     case 'phdate': S.phDate=k; { const r=route(); const pc=$('#phcard'); if(pc && r.id){ pc.innerHTML=photoCardHTML(r.id); loadThumbs(); } } break;
     case 'cam': photoTarget=id; $('#fCam').value=''; $('#fCam').click(); break;
     case 'gal': photoTarget=id; $('#fGal').value=''; $('#fGal').click(); break;
-    case 'pview': viewPhoto(t.dataset.pid); break;
+    case 'pview': { let list=null;
+      if (t.closest('#fillbar') && S.fill) list=S.fill.list;
+      else if (t.closest('#ph')) list=[...document.querySelectorAll('#ph [data-act=pview]')].map(x=>x.dataset.pid);
+      viewPhoto(t.dataset.pid, list); break; }
     case 'import': $('#fImp').value=''; $('#fImp').click(); break;
     case 'qok': case 'qno': await qDecide(k, a==='qok'); render(); break;
     case 'qwho': S.revWho=k; render(); break;
