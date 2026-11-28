@@ -218,7 +218,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.21';
+const APP_VER = '1.22';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -331,6 +331,7 @@ const saveSet = () => dbPut('kv','settings',S.set);
 const saveLog = () => dbPut('kv','log',S.log.slice(-200));
 function setField(id, k, v, noVisit){
   const r={v, t:Date.now(), by:S.set.name, d:S.set.dev}; st(id).f[k]=r; admSignRec(id,k,r);
+  if (TUZ_SHARED.has(k) && id!==G) for (const g of tuzGroup(id)) if (g!==id && jv(fv(g,k))!==jv(v)){ const r2={...r}; delete r2.s; st(g).f[k]=r2; admSignRec(g,k,r2); saveState(g); }
   if (!noVisit && id!==G && !k.startsWith('n:') && k!=='tuz_link') ensureVisit(id, k.startsWith('prog') ? 'prog' : undefined);
   saveState(id);
 }
@@ -574,7 +575,7 @@ function itemHTML(id, b, k){
   else if (it.cab){ const cv=fv(id,'f:'+it.cab);
     cab+=`<div class="cab">Кабель: <div class="seg">${[[1,'есть'],[0,'нет']].map(([x,t])=>`<button class="${cv===x?'on':''} ${cv===x&&x===0?'no':''}" data-act="cab" data-id="${esc(id)}" data-k="${it.cab}" data-v="${x}">${t}</button>`).join('')}</div></div>`; }
   return `<div class="it" id="it-${k}"><div class="r">
-   <div class="lb">${lbl}<small>${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&OPT.has(k)?' · не обязательно':''}${own?' (своё)':''}${old?' · ранее: '+esc(old):''}</small></div>
+   <div class="lb">${lbl}<small>${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&OPT.has(k)?' · не обязательно':''}${own?' (своё)':''}${TUZ_SHARED.has('f:'+k) && tuzGroup(id).length>1?' · общее для '+tuzGroup(id).length+' бл.':''}${old?' · ранее: '+esc(old):''}</small></div>
    <div class="ctl"><button class="z" data-act="q0" data-id="${esc(id)}" data-k="${k}" aria-label="Нет">нет</button>
     <button data-act="dec" data-id="${esc(id)}" data-k="${k}" aria-label="Минус">−</button>
     <button class="v ${cls}" data-act="tap" data-id="${esc(id)}" data-k="${k}" aria-label="Отметить">${v===undefined?'—':v}</button>
@@ -603,6 +604,9 @@ function summaryHTML(id){
 // Блок можно связать с ТУЗ другого блока: данные ТУЗ подтягиваются оттуда, перед записью их можно поправить
 // (например, в общем ТУЗ на этот блок нет клапана — ставим 0). ТУРР у каждого блока свой и не трогается.
 const TUZ_EXTRA = ['plc_model','plc_ver','plc_ver_txt','prog_tuz_site','prog_tuz_scada'];
+// общее «железо» одного ТУЗ: меняется сразу во всех связанных блоках. Клапан, кабель расходомеров, датчики, питание в блоке — у каждого блока свои.
+const TUZ_SHARED = new Set(['T_exist','T_cab','T_mast','T_ant','T_antc','T_shpow','T_psu','T_ups220','T_ups24','T_bat24','T_rs','T_rscon','T_plc','T_ai','T_ao','T_sw','T_poe','T_hmi'].map(k=>'f:'+k).concat(TUZ_EXTRA));
+function tuzGroup(id){ const h=tuzHost(id)||id; if (!tuzHost(id) && !tuzMembers(id).length) return [id]; return [h, ...tuzMembers(h)]; }
 const isTuzKey = k => /^f:T_/.test(k) || TUZ_EXTRA.includes(k);
 function tuzRoot(h){ for (let i=0;i<5;i++){ const n=fv(h,'tuz_link'); if(!n || !S.blocks.has(n) || n===h) break; h=n; } return h; }
 const tuzHost = id => { const h=fv(id,'tuz_link'); return h && S.blocks.has(h) && h!==id ? h : null; };
@@ -611,11 +615,11 @@ function tuzVal(id,k){ return k.startsWith('prog_') ? progVal(id,k) : fv(id,k); 
 function tuzKeysOf(h){ const ks=new Set(Object.keys(st(h).f).filter(k=>isTuzKey(k) && st(h).f[k].v!=null)); for (const k of TUZ_EXTRA) if (tuzVal(h,k)!==undefined) ks.add(k);
   const order=k=>{ const x=k.slice(2), i=TUZ.findIndex(a=>a[0]===x || a[4]===x || PLACE[a[0]]===x); return k.startsWith('f:') ? (i<0?500:i) : 900+TUZ_EXTRA.indexOf(k); };
   return [...ks].sort((a,b)=>order(a)-order(b)); }
-const hostNewer = id => { const h=tuzHost(id); if(!h) return false; const lt=st(id).f.tuz_link.t; return tuzKeysOf(h).some(k=>(st(h).f[k]||{t:0}).t>lt); };
+const hostNewer = id => { const h=tuzHost(id); if(!h) return false; const lt=st(id).f.tuz_link.t; return tuzKeysOf(h).some(k=>(st(h).f[k]||{t:0}).t>lt && jv(tuzVal(h,k))!==jv(tuzVal(id,k))); };
 const sharedHints = b => String(b.shared||'').split(/[,;]\s*/).map(x=>x.trim()).filter(x=>x && S.blocks.has(x));
 const bname = id => (S.blocks.get(id)||{name:id}).name;
 function tuzLinkHTML(id){ const b=S.blocks.get(id), h=tuzHost(id), mem=tuzMembers(id);
-  if (h) return `<div class="note lk"><div>ТУЗ общий с <b>${esc(bname(h))}</b> — данные ТУЗ взяты оттуда ${fmtD(dstr(st(id).f.tuz_link.t))}.${hostNewer(id)?' <b>Там есть изменения новее.</b>':''}</div>
+  if (h) return `<div class="note lk"><div>ТУЗ общий с <b>${esc(bname(h))}</b> — данные ТУЗ взяты оттуда ${fmtD(dstr(st(id).f.tuz_link.t))}. Общее (ШУ, ПЛК, модули, антенна, питание ШУ) меняется сразу в обоих; клапан, кабель расходомеров и датчики — у каждого блока свои.${hostNewer(id)?' <b>Там есть изменения новее.</b>':''}</div>
     <div class="row2"><button class="vbtn" data-act="tzpull" data-id="${esc(id)}" data-k="${esc(h)}">Подтянуть снова</button><button class="vbtn" data-act="tzoff" data-id="${esc(id)}">Отвязать</button></div></div>`;
   const hints=[...new Set(sharedHints(b).filter(x=>x!==id).map(tuzRoot))].filter(x=>x!==id);
   return `<div class="note lk"><div>${mem.length?`Этот ТУЗ обслуживает также: <b>${mem.map(m=>esc(bname(m))).join(', ')}</b>.`:b.shared?`По старым данным ТУЗ общий с блоком ${esc(b.shared)}.`:'ТУЗ общий с другим блоком?'}</div>
@@ -633,7 +637,7 @@ function tuzPull(id, h){
   const all=tuzKeysOf(h), same=k=>jv(tuzVal(id,k))===jv(tuzVal(h,k));
   const keys=[...all.filter(k=>!same(k)), ...all.filter(same)], nd=keys.filter(k=>!same(k)).length;
   const rows=keys.map((k,i)=>{ const hv=tuzVal(h,k), cv=tuzVal(id,k), num=typeof hv==='number', eq=same(k);
-    return `${i===nd&&nd<keys.length?`<div class="small mute" style="margin:10px 0 2px">Уже совпадает (${keys.length-nd}):</div>`:''}<div class="tzr${eq?' eq':''}" data-i="${i}"><label class="tzc"><input type="checkbox" ${eq?'':'checked'} data-i="${i}"><span><b>${esc(fieldLabel(k))}</b><span class="small mute">${eq?'то же':cv===undefined?'здесь пусто':'здесь сейчас: '+esc(cv)}</span></span></label>
+    return `${i===nd&&nd<keys.length?`<div class="small mute" style="margin:10px 0 2px">Уже совпадает (${keys.length-nd}):</div>`:''}<div class="tzr${eq?' eq':''}" data-i="${i}"><label class="tzc"><input type="checkbox" ${eq?'':'checked'} data-i="${i}"><span><b>${esc(fieldLabel(k))}</b>${TUZ_SHARED.has(k)?'<span class="small mute">общее — потом меняется сразу во всех связанных блоках</span>':''}<span class="small mute">${eq?'то же':cv===undefined?'здесь пусто':'здесь сейчас: '+esc(cv)}</span></span></label>
       ${num?`<span class="tzs"><button class="btn sm" data-m="dec" data-i="${i}">−</button><b id="tzv${i}">${hv}</b><button class="btn sm" data-m="inc" data-i="${i}">+</button></span>`:`<input id="tzv${i}" value="${esc(hv)}" style="width:42%">`}</div>`; }).join('');
   const m=openModal(`<h3>ТУЗ из ${esc(bname(h))} → ${esc(bname(id))}</h3>
     <div class="small mute" style="margin-bottom:8px">${keys.length?'Проверьте и поправьте, чего на этот блок нет (например, клапан 0). Снимите галочку — поле не тронется. ТУРР не меняется.':'В том блоке данных по ТУЗ ещё нет — блоки просто будут связаны, данные можно подтянуть позже.'}</div>
@@ -644,11 +648,11 @@ function tuzPull(id, h){
     const i=+t.dataset.i;
     if (t.dataset.m==='inc' || t.dataset.m==='dec'){ val[i]=Math.max(0,(val[i]||0)+(t.dataset.m==='inc'?1:-1)); $('#tzv'+i).textContent=val[i]; const cb=m.querySelector(`input[type=checkbox][data-i="${i}"]`); if(cb) cb.checked=true; return; }
     if (t.dataset.m==='no'){ m.onclick=null; closeModal(); return; }
-    if (t.dataset.m==='ok'){ let n=0;
+    if (t.dataset.m==='ok'){ let n=0; if (fv(id,'tuz_link')!==h) setField(id,'tuz_link',h);
       keys.forEach((k,j)=>{ const cb=m.querySelector(`input[type=checkbox][data-i="${j}"]`); if(!cb || !cb.checked) return;
         let v=val[j]; const inp=$('#tzv'+j); if (inp && inp.tagName==='INPUT') v=inp.value.trim();
         if (v==='' || v==null) return; if (jv(tuzVal(id,k))===jv(v)) return; setField(id,k,v,true); n++; });
-      setField(id,'tuz_link',h); m.onclick=null; closeModal(); saveState(id); render(); toast(n?`Записано полей: ${n}`:'Связано'); } };
+      m.onclick=null; closeModal(); saveState(id); render(); toast(n?`Записано полей: ${n}`:'Связано'); } };
 }
 
 // ---------------- режим «Заполнить по фото» ----------------
