@@ -48,6 +48,7 @@ textarea{min-height:70px;resize:vertical}
 .stat b{display:block;font-size:22px;line-height:1.1}.stat span{font-size:12px;color:var(--mute)}
 .stat.warn b{color:var(--warn)}.stat.bad b{color:var(--bad)}.stat.ok b{color:var(--ok)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips.fchips{flex-wrap:wrap;overflow:visible}
 .chip{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
 .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
 @media (prefers-color-scheme:dark){.chip.on{color:#06232b}}
@@ -65,6 +66,10 @@ textarea{min-height:70px;resize:vertical}
 .tzc input{width:20px;height:20px;margin-top:2px;flex:none}.tzs{display:flex;align-items:center;gap:8px;flex:none}.tzs b{min-width:18px;text-align:center}
 .verfoot{display:grid;gap:6px;justify-items:center;margin:14px 0 6px;font-size:11px;color:var(--mute)}.verup{border:0;border-radius:14px;padding:6px 12px;background:var(--pri);color:#fff;font-size:12px;font-weight:600}
 .srcchips{margin-bottom:6px}.srcchips .chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.sech{position:sticky;top:calc(var(--barh,60px) + var(--fillh,0px));z-index:6;background:var(--card);margin:-6px -6px 4px;padding:6px 6px 2px;border-radius:10px}
+.it.tofill{box-shadow:inset 3px 0 0 var(--warn,#e0a100)}
+.fl-ch .chip .ctag{font-size:10px;font-weight:700;margin-right:6px;padding:1px 5px;border-radius:6px;background:rgba(127,127,127,.18)}
+.fl-ch .cs-tuz .ctag{background:#2e7d32;color:#fff}.fl-ch .cs-turr .ctag{background:#c25e16;color:#fff}.fl-ch .cs-sens .ctag{background:#1565c0;color:#fff}.fl-ch .cs-link .ctag{background:#6a4fb3;color:#fff}
 .fillbar{position:sticky;top:var(--barh,60px);z-index:15;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:8px;margin:0 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .fl-big{position:relative;margin-bottom:6px}.fl-big img{display:block;width:100%;height:27vh;object-fit:contain;background:#111;border-radius:10px;cursor:zoom-in}
 .fl-big span{display:block;font-size:12px;color:var(--mute);margin-top:3px}.fl-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px}
@@ -225,7 +230,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.29';
+const APP_VER = '1.32';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -250,6 +255,9 @@ const CABLE_OF = {}; for (const k in ITEM) if (ITEM[k].cab) CABLE_OF[ITEM[k].cab
 // минимум (хватает для работы), «надо» — желательно; необязательные датчики; место под датчик (бобышка)
 const MINQ = {T_rs:1, T_rscon:1, T_ai:1, T_ao:1, R_rs:1, R_rscon:1, R_ai:1};
 const OPT = new Set(['T_ddv','R_dd','T_ups220','R_ups']);
+// AO нужен для клапана с позиционером 4–20 мА. Если все клапаны этого ТУЗ дискретные (управляются через DO) — AO не обязателен.
+function aoOptional(id){ let any=false; for (const g of tuzGroup(id)){ const v=fv(g,'f:T_valve'); if (!v) continue; if (fv(g,'valve_type')!=='дискретный') return false; any=true; } return any; }
+const isOpt = (id,k) => OPT.has(k) || (k==='T_ao' && aoOptional(id));
 // комбинированный модуль AI/AO засчитывается и в AI, и в AO
 const aioPlus = (id,k) => (k==='T_ai' || k==='T_ao') ? (fv(id,'f:T_aio')||0) : 0;
 const effV = (id,k) => { const v=fv(id,'f:'+k); return v===undefined ? undefined : v + aioPlus(id,k); };
@@ -392,13 +400,13 @@ function gaps(id){
   for (const k of applicable(id)){
     const v=effV(id,k); if (v===undefined) continue;
     const n = k==='L_cab' ? 1 : need(b,k); if (v>=n) continue;
-    if (upsCovered(id,k)) continue;
+    if (upsCovered(id,k) || (k==='T_ao' && aoOptional(id))) continue;
     const par=CABLE_OF[k], sec=(ITEM[k]||ITEM[par]||{}).sec;
     let lb = k==='L_cab' ? 'Кабель ТУРР–ТУЗ' : (par ? 'кабель: '+ITEM[par].lb : ITEM[k].lb);
     if (sec==='ТУРР') lb='ТУРР: '+lb;
     if (PLACE[k] && v===0){ const pl=fv(id,'f:'+PLACE[k]); lb += pl===1 ? ' (место есть)' : pl===0 ? ' + место под датчик (сварка)' : ' (место под датчик?)'; }
     const mn = k==='L_cab' ? 1 : minOf(b,k);
-    if (OPT.has(k)) want.push(lb);
+    if (isOpt(id,k)) want.push(lb);
     else if (v<mn) bad.push(lb + (n-v>1 ? ' ×'+(n-v) : ''));
     else want.push(lb+': '+v+' из '+n);
   }
@@ -469,6 +477,7 @@ function render(){
     } else if (r.v==='block'){ $('#title').textContent=S.blocks.get(r.id).name; v.innerHTML=blockHTML(r.id); }
     else { $('#title').textContent='Обход блоков'; v.innerHTML=homeHTML(); }
     if (r.v==='block'){ loadThumbs(r.id); loadFull(); const bh=$('.bar'); if(bh) document.documentElement.style.setProperty('--barh', bh.offsetHeight+'px'); }
+    syncFillH();
     return;
   }
   if (r.v==='sync'){ $('#title').textContent='Синхронизация'; v.innerHTML=syncHTML(); return; }
@@ -541,7 +550,7 @@ function homeHTML(sel){
   <div class="stats">${stats}</div>
   <div class="search"><input type="search" id="q" placeholder="Поиск: 166, 8-5…" value="${esc(S.q)}" inputmode="search">
    <select id="zal" aria-label="Залежь"><option value="">Все залежи</option>${zals.map(z=>`<option value="${z}" ${String(z)===S.zal?'selected':''}>Залежь ${z}</option>`).join('')}</select></div>
-  <div class="chips">${F.map(([k,t])=>`<button class="chip ${S.filter===k?'on':''}" data-act="flt" data-k="${k}">${t}</button>`).join('')}
+  <div class="chips fchips">${F.map(([k,t])=>`<button class="chip ${S.filter===k?'on':''}" data-act="flt" data-k="${k}">${t}</button>`).join('')}
    <select id="sort" aria-label="Сортировка" style="width:auto;min-height:38px;flex:none;border-radius:19px;font-size:14px">
     ${[['n','По списку'],['zal','По залежам'],['old','Давно не были'],['name','По номеру']].map(([k,t])=>`<option value="${k}" ${S.sort===k?'selected':''}>${t}</option>`).join('')}</select></div>
   <div id="list">${L.length ? L.map(b=>cardHTML(b,sel)).join('') : '<div class="empty">Ничего не найдено</div>'}</div>`;
@@ -570,7 +579,6 @@ function segHTML(act, id, k, opts, cur, noVal){
   return `<div class="seg">${opts.map(o=>`<button class="${cur===o?'on':''} ${cur===o&&o===noVal?'no':''}" data-act="${act}" data-id="${esc(id)}" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 }
 function itemHTML(id, b, k){
-  if (fillOn(id) && (S.fill.hide.has(k) || (TURR_K.has(k) && !turrNeeded(id)))) return '';
   const it=ITEM[k], v=fv(id,'f:'+k), n=need(b,k), old=(b.old||{})[k];
   const def=baseNeed(b,k), own=fv(id,'n:'+k)!==undefined;
   const lbl=`${it.crit?'<span class="dot">●&nbsp;</span>':''}${esc(it.lb)}`;
@@ -583,7 +591,8 @@ function itemHTML(id, b, k){
   if (off) return `<div class="it nn" id="it-${k}"><div class="r"><div class="lb">${lbl}<small>не заполняется — ${esc(off)}</small></div></div></div>`;
   if (!n && own) return `<div class="it nn" id="it-${k}"><div class="r"><div class="lb">${lbl}<small>не нужно на этом блоке${v!==undefined?' · стоит: '+v:''}</small></div></div></div>`;
   const ve = v===undefined ? undefined : v+aioPlus(id,k);
-  const cls = ve===undefined ? 'na' : !n ? (ve>0?'ok':'na') : (ve>=n || upsCovered(id,k) ? 'ok' : (OPT.has(k) || ve>=minOf(b,k)) ? 'mid' : 'bad');
+  const left = fillOn(id) && applicable(id).some(x=>x===k || x===it.cab) && (v===undefined || (it.cab && !offCab(id,it.cab) && fv(id,'f:'+it.cab)===undefined));
+  const cls = ve===undefined ? 'na' : (!n || (k==='T_ao' && aoOptional(id))) ? (ve>0?'ok':'na') : (ve>=n || upsCovered(id,k) ? 'ok' : (isOpt(id,k) || ve>=minOf(b,k)) ? 'mid' : 'bad');
   let cab='';
   if (SENS_DEF[k]){ const to=fv(id,'dd_to_'+k)||SENS_DEF[k];
     cab+=`<div class="cab">Подключён к: <div class="seg">${['ТУЗ','ТУРР'].map(x=>`<button class="${to===x?'on':''}" data-act="set" data-id="${esc(id)}" data-k="dd_to_${k}" data-v="${x}">${x}</button>`).join('')}</div></div>`; }
@@ -594,8 +603,8 @@ function itemHTML(id, b, k){
   if (it.cab && offCab(id,it.cab)) cab+=`<div class="cab">Кабель: <span class="small">не нужен — ${esc(offCab(id,it.cab))}</span></div>`;
   else if (it.cab){ const cv=fv(id,'f:'+it.cab);
     cab+=`<div class="cab">Кабель: <div class="seg">${[[1,'есть'],[0,'нет']].map(([x,t])=>`<button class="${cv===x?'on':''} ${cv===x&&x===0?'no':''}" data-act="cab" data-id="${esc(id)}" data-k="${it.cab}" data-v="${x}">${t}</button>`).join('')}</div></div>`; }
-  return `<div class="it" id="it-${k}"><div class="r">
-   <div class="lb">${lbl}<small>${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&OPT.has(k)?' · не обязательно':''}${own?' (своё)':''}${aioPlus(id,k)?' · + AI/AO: '+aioPlus(id,k):''}${TUZ_SHARED.has('f:'+k) && tuzGroup(id).length>1?' · общее для '+tuzGroup(id).length+' бл.':''}${old?' · ранее: '+esc(old):''}</small></div>
+  return `<div class="it${left?' tofill':''}" id="it-${k}"><div class="r">
+   <div class="lb">${lbl}<small>${k==='T_ao'&&aoOptional(id) ? 'не нужен: клапан дискретный (DO)' : `${n?'надо '+n:'не обязательно'}${MINQ[k]!=null&&n>MINQ[k]?' (хватает '+MINQ[k]+')':''}${n&&isOpt(id,k)?' · не обязательно':''}`}${own?' (своё)':''}${aioPlus(id,k)?' · + AI/AO: '+aioPlus(id,k):''}${TUZ_SHARED.has('f:'+k) && tuzGroup(id).length>1?' · общее для '+tuzGroup(id).length+' бл.':''}${old?' · ранее: '+esc(old):''}</small></div>
    <div class="ctl"><button class="z" data-act="q0" data-id="${esc(id)}" data-k="${k}" aria-label="Нет">нет</button>
     <button data-act="dec" data-id="${esc(id)}" data-k="${k}" aria-label="Минус">−</button>
     <button class="v ${cls}" data-act="tap" data-id="${esc(id)}" data-k="${k}" aria-label="Отметить">${v===undefined?'—':v}</button>
@@ -697,9 +706,11 @@ function enterFill(id){ const hide=new Set(); for (const k in ITEM) if (rowDone(
   const ph=photosOf(id), src=ph.length ? id : (relBlocks(id).find(x=>x!==id && photosOf(x).length)||id); S.fill={id, hide, src, pid:null}; }
 function leftKeys(id){ const L=applicable(id).filter(k=>fv(id,'f:'+k)===undefined); if(!fv(id,'turr_need')) L.push('turr_need'); return L; }
 const leftLabel = k => k==='turr_need' ? 'ШУ в ТУРР необходим?' : k==='L_cab' ? 'Кабель ТУРР – ТУЗ' : CABLE_OF[k] ? 'Кабель: '+ITEM[CABLE_OF[k]].lb : ITEM[k] ? (ITEM[k].sec==='ТУРР'?'ТУРР: ':'')+ITEM[k].lb : fieldLabel('f:'+k);
+const secOfKey = k => (k==='turr_need' || k==='L_cab') ? 'link' : ({'ТУЗ':'tuz','ТУРР':'turr','Датчики':'sens'})[(ITEM[k]||ITEM[CABLE_OF[k]]||{}).sec] || 'other';
+const SEC_TAG = {tuz:'ТУЗ', turr:'ТУРР', sens:'Датчик', link:'Связь', other:''};
 function fillLeftHTML(id){ const L=leftKeys(id);
   const btns=`<span class="fl-b"><button class="btn sm pri" data-act="filled" data-id="${esc(id)}">${ICON.check} Готово</button><button class="btn sm" data-act="fexit">Выйти</button></span>`;
-  return L.length ? `<div class="fl-h">Осталось: ${L.length}${btns}</div><div class="fl-ch">${L.map(k=>`<button class="chip" data-act="fgo" data-k="${esc(k)}">${esc(leftLabel(k))}</button>`).join('')}</div>`
+  return L.length ? `<div class="fl-h">Осталось: ${L.length}${btns}</div><div class="fl-ch">${L.map(k=>{ const sc=secOfKey(k); return `<button class="chip cs-${sc}" data-act="fgo" data-k="${esc(k)}" data-sec="${sc}"><span class="ctag">${SEC_TAG[sc]}</span>${esc(leftLabel(k).replace(/^ТУРР: /,''))}</button>`; }).join('')}</div>`
     : `<div class="fl-h ok">Всё заполнено${btns}</div>`; }
 function fillBarHTML(id){
   const src = S.fill.src && relBlocks(id).includes(S.fill.src) ? S.fill.src : id;
@@ -715,8 +726,22 @@ function fillBarHTML(id){
      ${L.length>1?`<button class="fl-nav l" data-act="fstep" data-k="-1" aria-label="Предыдущее">‹</button><button class="fl-nav r" data-act="fstep" data-k="1" aria-label="Следующее">›</button>`:''}
      <span>${src!==id?'<b>'+esc(bname(src))+'</b> · ':''}${i+1} из ${L.length} · ${fmtD(dstr(pdate(cur)))}${cur.note&&cur.note.v?' · '+esc(cur.note.v):''} · нажмите — во весь экран</span><button class="fl-x" data-act="fpic" data-k="hide" aria-label="Скрыть фото">✕</button></div>` : ''}
    <div id="fillleft">${fillLeftHTML(id)}</div></div>`; }
+// выбор категории фото — прокрутить к нужному разделу и к первым «осталось» этого раздела (ничего не скрывая)
+const CAT_SEC = {'ТУЗ':'tuz','Шкаф ТУЗ':'tuz','ТУРР':'turr','Шкаф ТУРР':'turr','Датчики':'sens','Расходомеры':'fm','Антенна':'ant'};
+function fillTop(){ const fb=$('#fillbar'); return (fb?fb.offsetHeight:0)+(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barh'))||60)+8; }
+function fillScrollTo(cat){ const sc=CAT_SEC[cat]; if(!sc || !S.fill) return; const id=S.fill.id;
+  let el = sc==='ant' ? (document.getElementById('it-T_ant')) : sc==='fm' ? (document.getElementById('it-T_fmc')||document.getElementById('sec-fm')) : document.getElementById(sc==='turr'?(turrNeeded(id)?'turr':'sec-link'):'sec-'+sc);
+  if (sc==='turr' && turrNeeded(id)){ const f=[...document.querySelectorAll('#turr .it.tofill')][0]; if(f) el=f; }
+  if (sc==='tuz'){ const f=[...document.querySelectorAll('#sec-tuz .it.tofill')][0]; if(f) el=f; }
+  if (el){ const card=el.closest('.card'), sh=(card && card!==el && card.querySelector('.sech')) ? card.querySelector('.sech').offsetHeight : 0; scrollTo({top:el.getBoundingClientRect().top+scrollY-fillTop()-sh, behavior:'auto'}); }
+  const row=document.querySelector('#fillleft .fl-ch'); if(!row) return;
+  const want = sc==='ant' ? c=>/^(T_ant|T_antc|R_ant|R_antc)$/.test(c.dataset.k) : sc==='fm' ? c=>c.dataset.k==='T_fmc' : sc==='turr' ? c=>c.dataset.sec==='turr'||c.dataset.sec==='link' : c=>c.dataset.sec===sc;
+  const ch=[...row.querySelectorAll('.chip')].find(want); if (ch){ row.scrollTo({left:ch.offsetLeft-row.offsetLeft-6, behavior:'smooth'}); ch.classList.remove('flash'); void ch.offsetWidth; ch.classList.add('flash'); } }
+let fillRO=null, fillObs=null;
+function syncFillH(){ const fb=$('#fillbar'); document.documentElement.style.setProperty('--fillh', fb ? (fb.offsetHeight+8)+'px' : '0px');
+  if (fb && fb!==fillObs && 'ResizeObserver' in window){ if(!fillRO) fillRO=new ResizeObserver(()=>{ const f=$('#fillbar'); document.documentElement.style.setProperty('--fillh', f?(f.offsetHeight+8)+'px':'0px'); }); fillRO.disconnect(); fillRO.observe(fb); fillObs=fb; } }
 async function loadFull(){ for (const img of document.querySelectorAll('img[data-full]')){ const bl=await dbGet('blobs',img.dataset.full); if(!bl) continue; const u=URL.createObjectURL(bl); img.onload=()=>URL.revokeObjectURL(u); img.src=u; } }
-const secRows = (id,b,L) => { const h=L.map(a=>itemHTML(id,b,a[0])).join(''); return h || (fillOn(id) && !(L===TURR && !turrNeeded(id)) ? '<div class="small mute">Здесь всё заполнено</div>' : ''); };
+const secRows = (id,b,L) => L.map(a=>itemHTML(id,b,a[0])).join('');
 function blockHTML(id){
   const b=S.blocks.get(id), lv=lastVisit(id), acid=b.acid||0;
   const ver=fv(id,'plc_ver'), ok=plcOk(ver), model=fv(id,'plc_model');
@@ -740,10 +765,10 @@ function blockHTML(id){
 
   <div class="card" id="sum">${summaryHTML(id)}</div>
 
-  <div class="card"><div class="sech"><div class="sec">ТУЗ</div>${needBtn()}</div>${needHint()}${fv(id,'f:T_exist')===0?'<div class="want" style="margin:0 0 6px">ТУЗ нет — остальное заполнять не нужно.</div>':fv(id,'f:T_cab')===0?'<div class="want" style="margin:0 0 6px">Шкафа нет — содержимое шкафа не заполняется.</div>':''}${secRows(id,b,TUZ)}</div>
-  <div class="card"><div class="sech"><div class="sec">ДАТЧИКИ ДАВЛЕНИЯ</div></div>${secRows(id,b,SENS)}</div>
+  <div class="card" id="sec-tuz"><div class="sech"><div class="sec">ТУЗ</div>${needBtn()}</div>${needHint()}${fv(id,'f:T_exist')===0?'<div class="want" style="margin:0 0 6px">ТУЗ нет — остальное заполнять не нужно.</div>':fv(id,'f:T_cab')===0?'<div class="want" style="margin:0 0 6px">Шкафа нет — содержимое шкафа не заполняется.</div>':''}${secRows(id,b,TUZ)}</div>
+  <div class="card" id="sec-sens"><div class="sech"><div class="sec">ДАТЧИКИ ДАВЛЕНИЯ</div></div>${secRows(id,b,SENS)}</div>
 
-  <div class="card"><div class="sec">СВЯЗЬ С ТУРР</div>
+  <div class="card" id="sec-link"><div class="sech"><div class="sec">СВЯЗЬ С ТУРР</div></div>
    ${tn==='да'?`<div class="fld"><span class="l">Кабель ТУРР – ТУЗ</span><span class="small mute">не нужен — в ТУРР свой ШУ</span></div>`:`<div class="fld" id="it-L_cab"><span class="l">Кабель ТУРР – ТУЗ</span><div class="seg">${[[1,'есть'],[0,'нет']].map(([x,t])=>`<button class="${link===x?'on':''} ${link===x&&x===0?'no':''}" data-act="cab" data-id="${esc(id)}" data-k="L_cab" data-v="${x}">${t}</button>`).join('')}</div>
     ${b.oldLink?`<span class="small mute" style="width:100%">ранее: ${esc(b.oldLink)}</span>`:''}</div>`}
    <div class="fld"><label for="dist">Расстояние ТУЗ – ТУРР, м</label><input type="number" id="dist" inputmode="numeric" data-inp="dist" data-num="1" data-id="${esc(id)}" value="${esc(fv(id,'dist')??'')}" style="max-width:120px"></div>
@@ -752,7 +777,7 @@ function blockHTML(id){
   <div class="card ${tn==='да'?'':'off'}" id="turr"><div class="sech"><div class="sec">ТУРР ${tn==='да'?'':'— заполняется, если ШУ в ТУРР необходим'}</div>${tn==='да'?needBtn():''}</div>${tn==='да'?needHint():''}${tn==='да'&&fv(id,'f:R_cab')===0?'<div class="want" style="margin:0 0 6px">Шкафа в ТУРР нет — содержимое не заполняется.</div>':''}${secRows(id,b,TURR)}</div>
 
   ${S.admin?`<div class="card"><button class="btn wide" data-act="inv" data-id="${esc(id)}" style="justify-content:space-between"><span>Состав шкафа</span><span class="mute small">ТУЗ ${invItems(id,'ТУЗ').length} · ТУРР ${invItems(id,'ТУРР').length} поз. ›</span></button></div>`:''}
-  <div class="card"><div class="sec">РАСХОДОМЕРЫ</div>
+  <div class="card" id="sec-fm"><div class="sech"><div class="sec">РАСХОДОМЕРЫ</div></div>
    <div class="fmgrid"><span></span><span class="hh">ТУЗ</span><span class="hh">ТУРР</span>
     <span class="l">Всего, шт</span>${['fm_total_tuz','fm_total_turr'].map(k=>`<input type="number" inputmode="numeric" data-inp="${k}" data-num="1" data-id="${esc(id)}" value="${esc(fv(id,k)??'')}">`).join('')}
     <span class="l">Не подлежат автоматизации, шт</span>${['fm_tuz','fm_turr'].map(k=>`<input type="number" inputmode="numeric" data-inp="${k}" data-num="1" data-id="${esc(id)}" value="${esc(fv(id,k)??'')}">`).join('')}</div></div>
@@ -1852,10 +1877,11 @@ function gdCell(b, k){
   if (k==='UPS' || k==='RUPS'){ const a=(k==='UPS'?['T_ups220','T_ups24','T_bat24']:['R_ups','R_ups24','R_bat24']).map(x=>fv(id,'f:'+x)).filter(x=>x!==undefined); return !a.length?{v:'',s:8}:Math.max(...a)>=1?{v:'есть',s:8}:{v:'нет',s:14}; }
   const n=need(b,k); if (n===0) return {v:'—',s:15};
   const v=effV(id,k); if (v===undefined) return {v:'',s:8};
+  if (v===0 && k==='T_ao' && aoOptional(id)) return {v:'—',s:15};
   if (v===0) return {v:'нет',s:14};
   if ((k==='T_plc' || k==='R_plc') && plcOk(fv(id, k==='T_plc'?'plc_ver':'rplc_ver'))==='нет') return {v:'не подходит',s:14};
   if (v>=n) return {v:'есть',s:8};
-  return {v:`${v} из ${n}`, s: v>=minOf(b,k) ? 8 : 14};
+  return {v:`${v} из ${n}`, s: v>=minOf(b,k) || isOpt(id,k) ? 8 : 14};
 }
 function gdProg(id){
   const L=[progVal(id,'prog_tuz_site')]; if (turrNeeded(id)) L.push(progVal(id,'prog_turr_site'));
@@ -2001,7 +2027,7 @@ document.addEventListener('click', async e=>{
     case 'fenter': enterFill(id); render(); scrollTo(0,0); break;
     case 'fexit': S.fill=null; render(); break;
     case 'phsrc': S.phSrc=S.phSrc||{}; S.phSrc[id]=k; { const pc=$('#phcard'); if(pc){ pc.innerHTML=photoCardHTML(id); loadThumbs(); } } break;
-    case 'fsrc': if(S.fill){ S.fill.src=k; S.fill.cat=null; S.fill.pid=null; const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); } } break;
+    case 'fsrc': if(S.fill){ S.fill.src=k; S.fill.cat=null; S.fill.pid=null; const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); syncFillH(); } } break;
     case 'verinfo': { const L=S.latest, up=(L && verNewer(L,APP_VER)) || S.updReady;
       if (up){ toast('Обновляю…'); try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){} setTimeout(()=>location.reload(), 1200); }
       else toast(`Версия ${APP_VER}`+(L?' — последняя':navigator.onLine?' — проверяю…':' — нет интернета, проверить нельзя')); if(!L) checkLatest(); break; }
@@ -2010,11 +2036,11 @@ document.addEventListener('click', async e=>{
     case 'tzpull': tuzPull(id, k); break;
     case 'tzoff': if (await confirmBox(`Отвязать ТУЗ от ${bname(tuzHost(id)||'')}? Уже записанные данные останутся.`,'Отвязать')){ setField(id,'tuz_link',null); render(); } break;
     case 'fpic': case 'fcat': case 'fstep': if(S.fill){
-        if (a==='fcat'){ S.fill.cat=k; S.fill.pid=null; S.fill.hidePic=false; }
+        if (a==='fcat'){ S.fill.cat=k; S.fill.pid=null; S.fill.hidePic=false; setTimeout(()=>fillScrollTo(k), 60); }
         else if (a==='fstep'){ const L=photosOf(S.fill.id).filter(p=>catOf(p)===S.fill.cat), i=L.findIndex(p=>p.id===S.fill.pid); if(L.length) S.fill.pid=L[(i+ +k+L.length)%L.length].id; }
         else S.fill.hidePic = k==='hide';
-        const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); } } break;
-    case 'fgo': { const el=document.getElementById('it-'+(CABLE_OF[k]||k)); if(el){ const fb=$('#fillbar'), off=(fb?fb.offsetHeight:0)+(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barh'))||60)+8; scrollTo({top:el.getBoundingClientRect().top+scrollY-off, behavior:'smooth'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } break; }
+        const fb=$('#fillbar'); if(fb){ fb.outerHTML=fillBarHTML(S.fill.id); loadFull(); syncFillH(); } } break;
+    case 'fgo': { const el=document.getElementById('it-'+(CABLE_OF[k]||k)); if(el){ const fb=$('#fillbar'), card=el.closest('.card'), sh=(card && card.querySelector('.sech')) ? card.querySelector('.sech').offsetHeight : 0, off=(fb?fb.offsetHeight:0)+(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barh'))||60)+8+sh; scrollTo({top:el.getBoundingClientRect().top+scrollY-off, behavior:'smooth'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } break; }
     case 'flt': S.filter=k; render(); break;
     case 'wmset': S.set.wm = t.dataset.v!=='выкл'; saveSet(); render(); break;
     case 'hmode': S.set.homeMode=k; S.filter='all'; saveSet(); render(); break;
