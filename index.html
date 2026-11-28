@@ -62,6 +62,7 @@ textarea{min-height:70px;resize:vertical}
 .note.lk{display:grid;gap:6px}.note.lk .row2{flex-wrap:wrap;gap:6px}
 .tzr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.tzr.eq{opacity:.55}label.tzc{display:flex!important;gap:8px;align-items:flex-start;flex:1;min-width:0}.tzc>span{display:grid}
 .tzc input{width:20px;height:20px;margin-top:2px;flex:none}.tzs{display:flex;align-items:center;gap:8px;flex:none}.tzs b{min-width:18px;text-align:center}
+.verfoot{display:grid;gap:6px;justify-items:center;margin:14px 0 6px;font-size:11px;color:var(--mute)}.verup{border:0;border-radius:14px;padding:6px 12px;background:var(--pri);color:#fff;font-size:12px;font-weight:600}
 .fillbar{position:sticky;top:var(--barh,60px);z-index:15;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:8px;margin:0 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .fl-big{position:relative;margin-bottom:6px}.fl-big img{display:block;width:100%;height:27vh;object-fit:contain;background:#111;border-radius:10px;cursor:zoom-in}
 .fl-big span{display:block;font-size:12px;color:var(--mute);margin-top:3px}.fl-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px}
@@ -218,7 +219,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.22';
+const APP_VER = '1.24';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -277,6 +278,14 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const daysSince = s => Math.floor((Date.now() - new Date(s+'T12:00:00').getTime())/86400000);
 const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g,'_').replace(/\s+/g,' ').trim().slice(0,90);
 // окно «идёт приём» с ходом работы; экран не гаснет, пока идёт приём
+// версия внизу главного экрана; при интернете сверяется с сайтом
+const verNum = v => String(v).split('.').map(Number);
+const verNewer = (a,b) => { const x=verNum(a), y=verNum(b); for (let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; };
+function verFootHTML(){ const L=S.latest, newer=L && verNewer(L,APP_VER);
+  return `<div class="verfoot" id="verfoot">${newer?`<button class="verup" data-act="appupd">Есть версия ${esc(L)} — обновить</button>`:''}<span>версия ${APP_VER}${S.updReady?' · обновление загружено':L&&!newer?' · последняя':''}</span></div>`; }
+function updVer(){ const el=$('#verfoot'); if(el) el.outerHTML=verFootHTML(); }
+async function checkLatest(){ if (location.protocol==='file:' || SOLO || !navigator.onLine) return;
+  try{ const r=await fetch('sw.js?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=(await r.text()).match(/obhod-v([\d.]+)/); if(m){ S.latest=m[1]; updVer(); } }catch(e){} }
 let WL=null;
 async function busy(m){ let el=$('#busy');
   if (m==null){ if(el) el.remove(); try{ if(WL){ await WL.release(); WL=null; } }catch(e){} return; }
@@ -447,9 +456,9 @@ function render(){
   if (r.v==='block' && !S.blocks.has(r.id)){ go(''); return; }
   if (r.v==='home' || r.v==='block'){
     if (wide()){ $('#title').textContent = r.v==='block' ? S.blocks.get(r.id).name : 'Обход блоков';
-      v.innerHTML = '<div class="split"><div class="left">'+homeHTML(r.id)+'</div><div class="right">'+(r.v==='block'?blockHTML(r.id):'<div class="card empty">Выберите блок слева</div>')+'</div></div>';
+      v.innerHTML = '<div class="split"><div class="left">'+homeHTML(r.id)+verFootHTML()+'</div><div class="right">'+(r.v==='block'?blockHTML(r.id):'<div class="card empty">Выберите блок слева</div>')+'</div></div>';
     } else if (r.v==='block'){ $('#title').textContent=S.blocks.get(r.id).name; v.innerHTML=blockHTML(r.id); }
-    else { $('#title').textContent='Обход блоков'; v.innerHTML=homeHTML(); }
+    else { $('#title').textContent='Обход блоков'; v.innerHTML=homeHTML()+verFootHTML(); }
     if (r.v==='block'){ loadThumbs(r.id); loadFull(); const bh=$('.bar'); if(bh) document.documentElement.style.setProperty('--barh', bh.offsetHeight+'px'); }
     return;
   }
@@ -605,7 +614,7 @@ function summaryHTML(id){
 // (например, в общем ТУЗ на этот блок нет клапана — ставим 0). ТУРР у каждого блока свой и не трогается.
 const TUZ_EXTRA = ['plc_model','plc_ver','plc_ver_txt','prog_tuz_site','prog_tuz_scada'];
 // общее «железо» одного ТУЗ: меняется сразу во всех связанных блоках. Клапан, кабель расходомеров, датчики, питание в блоке — у каждого блока свои.
-const TUZ_SHARED = new Set(['T_exist','T_cab','T_mast','T_ant','T_antc','T_shpow','T_psu','T_ups220','T_ups24','T_bat24','T_rs','T_rscon','T_plc','T_ai','T_ao','T_sw','T_poe','T_hmi'].map(k=>'f:'+k).concat(TUZ_EXTRA));
+const TUZ_SHARED = new Set(['T_exist','T_cab','T_mast','T_ant','T_antc','T_shpow','T_psu','T_ups220','T_ups24','T_bat24','T_rs','T_rscon','T_plc','T_ai','T_ao','T_sw','T_poe','T_hmi'].map(k=>'f:'+k).concat(['plc_model','plc_ver','plc_ver_txt']));   // программа у каждого блока своя
 function tuzGroup(id){ const h=tuzHost(id)||id; if (!tuzHost(id) && !tuzMembers(id).length) return [id]; return [h, ...tuzMembers(h)]; }
 const isTuzKey = k => /^f:T_/.test(k) || TUZ_EXTRA.includes(k);
 function tuzRoot(h){ for (let i=0;i<5;i++){ const n=fv(h,'tuz_link'); if(!n || !S.blocks.has(n) || n===h) break; h=n; } return h; }
@@ -1926,6 +1935,7 @@ document.addEventListener('click', async e=>{
     case 'open': if (S.filter==='todo') enterFill(id); else if (S.fill && S.fill.id!==id) S.fill=null; go('b-'+encodeURIComponent(id)); break;
     case 'fenter': enterFill(id); render(); scrollTo(0,0); break;
     case 'fexit': S.fill=null; render(); break;
+    case 'appupd': toast('Обновляю…'); try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){} setTimeout(()=>location.reload(), 1200); break;
     case 'tzpick': tuzPick(id); break;
     case 'tzpull': tuzPull(id, k); break;
     case 'tzoff': if (await confirmBox(`Отвязать ТУЗ от ${bname(tuzHost(id)||'')}? Уже записанные данные останутся.`,'Отвязать')){ setField(id,'tuz_link',null); render(); } break;
@@ -2037,7 +2047,11 @@ let lastWide=null; window.addEventListener('resize', debounce(()=>{ if(wide()!==
   const unfinished=await dbGet('kv','importing');
   if (unfinished){ await dbDel('kv','importing'); infoBox(`<h3>Приём файла не завершился</h3><div>Файл «${esc(unfinished.name)}» (${fmtDT(unfinished.at)}) был принят не до конца — например, приложение закрылось или погас экран. Примите этот файл ещё раз: уже принятое не задвоится, добавится только недостающее.</div>`); }
   else if (S.memMode) infoBox(`<h3>Хранилище браузера недоступно</h3><div>Отметки и поля сохраняются в упрощённом режиме, но <b>фото пропадут после закрытия</b>. Чаще жмите «Отправить мои данные». Лучше открыть приложение в Chrome.<div class="small mute" style="margin-top:6px">${esc(S.memMode)}</div></div>`);
-  if ('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if ('serviceWorker' in navigator && location.protocol!=='file:'){
+    navigator.serviceWorker.register('sw.js').then(reg=>{ try{ reg.update(); }catch(e){} }).catch(()=>{});
+    let hadCtl=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(hadCtl){ S.updReady=true; updVer(); } hadCtl=true; }); }
+  checkLatest(); addEventListener('online', checkLatest);
 })();
 }
 </script>
