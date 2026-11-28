@@ -59,6 +59,9 @@ textarea{min-height:70px;resize:vertical}
 .blk .meta{font-size:13px;color:var(--mute);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
 .red{color:var(--bad);font-weight:700}
 .pill{font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;background:var(--chip);color:var(--mute)}
+.note.lk{display:grid;gap:6px}.note.lk .row2{flex-wrap:wrap;gap:6px}
+.tzr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.tzr.eq{opacity:.55}label.tzc{display:flex!important;gap:8px;align-items:flex-start;flex:1;min-width:0}.tzc>span{display:grid}
+.tzc input{width:20px;height:20px;margin-top:2px;flex:none}.tzs{display:flex;align-items:center;gap:8px;flex:none}.tzs b{min-width:18px;text-align:center}
 .fillbar{position:sticky;top:var(--barh,60px);z-index:15;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:8px;margin:0 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .fl-big{position:relative;margin-bottom:6px}.fl-big img{display:block;width:100%;height:27vh;object-fit:contain;background:#111;border-radius:10px;cursor:zoom-in}
 .fl-big span{display:block;font-size:12px;color:var(--mute);margin-top:3px}.fl-x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px}
@@ -215,7 +218,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.19';
+const APP_VER = '1.21';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -253,7 +256,7 @@ const DEF_PLCV = {AG40:'да', AG31:'нет', AG30:'нет', AE30:'нет'};
 const FIELD_LB = {plc_model:'ПЛК ТУЗ', plc_ver:'Версия ПЛК', link:'Кабель ТУРР–ТУЗ', dist:'Расстояние ТУЗ–ТУРР', turr_need:'ШУ в ТУРР необходим',
  fm_tuz:'Расх. не подходят (ТУЗ)', fm_turr:'Расх. не подходят (ТУРР)', cm_tuz:'Комментарий ТУЗ', cm_turr:'Комментарий ТУРР',
  result:'Итог', result_note:'Что мешает', prog:'Программа залита', rplc_model:'ПЛК ТУРР', rplc_ver:'Версия ПЛК ТУРР',
- fm_total_tuz:'Расходомеров всего (ТУЗ)', fm_total_turr:'Расходомеров всего (ТУРР)', filled:'Данные заполнены',
+ fm_total_tuz:'Расходомеров всего (ТУЗ)', fm_total_turr:'Расходомеров всего (ТУРР)', filled:'Данные заполнены', tuz_link:'ТУЗ общий с блоком',
  dd_to_T_ddk:'Датчик кислоты подключён к', dd_to_T_ddv:'Датчик ВР подключён к', dd_to_R_dd:'Датчик ПР подключён к',
  prog_tuz_site:'Программа ТУЗ на месте', prog_tuz_scada:'Программа ТУЗ в SCADA', prog_turr_site:'Программа ТУРР на месте', prog_turr_scada:'Программа ТУРР в SCADA'};
 const PROG_CYCLE=[undefined,'да','нет','частично'];
@@ -326,9 +329,9 @@ const fv = (id,k) => { const f=st(id).f[k]; return f && f.v!=null ? f.v : undefi
 const saveState = id => dbPut('state', id, st(id));
 const saveSet = () => dbPut('kv','settings',S.set);
 const saveLog = () => dbPut('kv','log',S.log.slice(-200));
-function setField(id, k, v){
+function setField(id, k, v, noVisit){
   const r={v, t:Date.now(), by:S.set.name, d:S.set.dev}; st(id).f[k]=r; admSignRec(id,k,r);
-  if (id!==G && !k.startsWith('n:')) ensureVisit(id, k.startsWith('prog') ? 'prog' : undefined);
+  if (!noVisit && id!==G && !k.startsWith('n:') && k!=='tuz_link') ensureVisit(id, k.startsWith('prog') ? 'prog' : undefined);
   saveState(id);
 }
 // два вида обхода: железо (по умолчанию) и проверка программы (k:'prog')
@@ -596,6 +599,58 @@ function summaryHTML(id){
    (g.want.length ? `<div class="want"><b>Желательно:</b> ${esc(g.want.join('; '))}</div>` : '')+
    (nf && !fillOn(id) ? `<div class="todo2"><span>${fi.t}</span><span class="row2"><button class="vbtn" data-act="fenter" data-id="${esc(id)}">${ICON.img} Заполнить по фото</button><button class="vbtn" data-act="filled" data-id="${esc(id)}">${ICON.check} всё заполнено</button></span></div>` : '');
 }
+// ---------------- общий ТУЗ на несколько блоков ----------------
+// Блок можно связать с ТУЗ другого блока: данные ТУЗ подтягиваются оттуда, перед записью их можно поправить
+// (например, в общем ТУЗ на этот блок нет клапана — ставим 0). ТУРР у каждого блока свой и не трогается.
+const TUZ_EXTRA = ['plc_model','plc_ver','plc_ver_txt','prog_tuz_site','prog_tuz_scada'];
+const isTuzKey = k => /^f:T_/.test(k) || TUZ_EXTRA.includes(k);
+function tuzRoot(h){ for (let i=0;i<5;i++){ const n=fv(h,'tuz_link'); if(!n || !S.blocks.has(n) || n===h) break; h=n; } return h; }
+const tuzHost = id => { const h=fv(id,'tuz_link'); return h && S.blocks.has(h) && h!==id ? h : null; };
+const tuzMembers = id => [...S.blocks.keys()].filter(x=>x!==id && fv(x,'tuz_link')===id);
+function tuzVal(id,k){ return k.startsWith('prog_') ? progVal(id,k) : fv(id,k); }
+function tuzKeysOf(h){ const ks=new Set(Object.keys(st(h).f).filter(k=>isTuzKey(k) && st(h).f[k].v!=null)); for (const k of TUZ_EXTRA) if (tuzVal(h,k)!==undefined) ks.add(k);
+  const order=k=>{ const x=k.slice(2), i=TUZ.findIndex(a=>a[0]===x || a[4]===x || PLACE[a[0]]===x); return k.startsWith('f:') ? (i<0?500:i) : 900+TUZ_EXTRA.indexOf(k); };
+  return [...ks].sort((a,b)=>order(a)-order(b)); }
+const hostNewer = id => { const h=tuzHost(id); if(!h) return false; const lt=st(id).f.tuz_link.t; return tuzKeysOf(h).some(k=>(st(h).f[k]||{t:0}).t>lt); };
+const sharedHints = b => String(b.shared||'').split(/[,;]\s*/).map(x=>x.trim()).filter(x=>x && S.blocks.has(x));
+const bname = id => (S.blocks.get(id)||{name:id}).name;
+function tuzLinkHTML(id){ const b=S.blocks.get(id), h=tuzHost(id), mem=tuzMembers(id);
+  if (h) return `<div class="note lk"><div>ТУЗ общий с <b>${esc(bname(h))}</b> — данные ТУЗ взяты оттуда ${fmtD(dstr(st(id).f.tuz_link.t))}.${hostNewer(id)?' <b>Там есть изменения новее.</b>':''}</div>
+    <div class="row2"><button class="vbtn" data-act="tzpull" data-id="${esc(id)}" data-k="${esc(h)}">Подтянуть снова</button><button class="vbtn" data-act="tzoff" data-id="${esc(id)}">Отвязать</button></div></div>`;
+  const hints=[...new Set(sharedHints(b).filter(x=>x!==id).map(tuzRoot))].filter(x=>x!==id);
+  return `<div class="note lk"><div>${mem.length?`Этот ТУЗ обслуживает также: <b>${mem.map(m=>esc(bname(m))).join(', ')}</b>.`:b.shared?`По старым данным ТУЗ общий с блоком ${esc(b.shared)}.`:'ТУЗ общий с другим блоком?'}</div>
+    ${mem.length?'':`<div class="row2">${hints.map(x=>`<button class="vbtn" data-act="tzpull" data-id="${esc(id)}" data-k="${esc(x)}">Взять ТУЗ из ${esc(bname(x))}</button>`).join('')}<button class="vbtn" data-act="tzpick" data-id="${esc(id)}">${hints.length?'Другой блок…':'Связать с ТУЗ другого блока'}</button></div>`}</div>`; }
+function tuzPick(id){
+  const L=[...S.blocks.values()].filter(b=>b.id!==id).sort((a,b)=>(a.n||0)-(b.n||0));
+  const m=openModal(`<h3>Чей ТУЗ общий с ${esc(bname(id))}?</h3><input id="tzq" placeholder="Номер блока" inputmode="search" autocomplete="off" style="width:100%;margin-bottom:8px">
+    <div id="tzl" style="max-height:50vh;overflow:auto">${L.map(b=>`<button class="btn wide" data-m="pick" data-k="${esc(b.id)}" style="justify-content:space-between;margin-bottom:6px"><span>${esc(b.name)}</span><span class="small mute">${tuzKeysOf(b.id).length?tuzKeysOf(b.id).length+' полей ТУЗ':'ТУЗ не заполнен'}</span></button>`).join('')}</div>
+    <button class="btn wide" data-m="no" style="margin-top:8px">Отмена</button>`);
+  const q=$('#tzq'); q.oninput=()=>{ const s=q.value.trim().toLowerCase(); for (const el of m.querySelectorAll('[data-m=pick]')) el.hidden = !!s && !el.textContent.toLowerCase().includes(s); };
+  m.onclick=e=>{ const t=e.target.closest('[data-m]'); if(!t && e.target!==m) return; m.onclick=null; closeModal(); if(t && t.dataset.m==='pick') tuzPull(id, tuzRoot(t.dataset.k)); };
+}
+function tuzPull(id, h){
+  if (h===id) return;
+  const all=tuzKeysOf(h), same=k=>jv(tuzVal(id,k))===jv(tuzVal(h,k));
+  const keys=[...all.filter(k=>!same(k)), ...all.filter(same)], nd=keys.filter(k=>!same(k)).length;
+  const rows=keys.map((k,i)=>{ const hv=tuzVal(h,k), cv=tuzVal(id,k), num=typeof hv==='number', eq=same(k);
+    return `${i===nd&&nd<keys.length?`<div class="small mute" style="margin:10px 0 2px">Уже совпадает (${keys.length-nd}):</div>`:''}<div class="tzr${eq?' eq':''}" data-i="${i}"><label class="tzc"><input type="checkbox" ${eq?'':'checked'} data-i="${i}"><span><b>${esc(fieldLabel(k))}</b><span class="small mute">${eq?'то же':cv===undefined?'здесь пусто':'здесь сейчас: '+esc(cv)}</span></span></label>
+      ${num?`<span class="tzs"><button class="btn sm" data-m="dec" data-i="${i}">−</button><b id="tzv${i}">${hv}</b><button class="btn sm" data-m="inc" data-i="${i}">+</button></span>`:`<input id="tzv${i}" value="${esc(hv)}" style="width:42%">`}</div>`; }).join('');
+  const m=openModal(`<h3>ТУЗ из ${esc(bname(h))} → ${esc(bname(id))}</h3>
+    <div class="small mute" style="margin-bottom:8px">${keys.length?'Проверьте и поправьте, чего на этот блок нет (например, клапан 0). Снимите галочку — поле не тронется. ТУРР не меняется.':'В том блоке данных по ТУЗ ещё нет — блоки просто будут связаны, данные можно подтянуть позже.'}</div>
+    <div style="max-height:55vh;overflow:auto">${rows}</div>
+    <div class="row2" style="margin-top:10px"><button class="btn" data-m="no" style="flex:1">Отмена</button><button class="btn pri" data-m="ok" style="flex:1">Записать${nd?' ('+nd+')':''}</button></div>`);
+  const val=keys.map(k=>tuzVal(h,k));
+  m.onclick=e=>{ const t=e.target.closest('[data-m]'); if(!t){ if(e.target===m){ m.onclick=null; closeModal(); } return; }
+    const i=+t.dataset.i;
+    if (t.dataset.m==='inc' || t.dataset.m==='dec'){ val[i]=Math.max(0,(val[i]||0)+(t.dataset.m==='inc'?1:-1)); $('#tzv'+i).textContent=val[i]; const cb=m.querySelector(`input[type=checkbox][data-i="${i}"]`); if(cb) cb.checked=true; return; }
+    if (t.dataset.m==='no'){ m.onclick=null; closeModal(); return; }
+    if (t.dataset.m==='ok'){ let n=0;
+      keys.forEach((k,j)=>{ const cb=m.querySelector(`input[type=checkbox][data-i="${j}"]`); if(!cb || !cb.checked) return;
+        let v=val[j]; const inp=$('#tzv'+j); if (inp && inp.tagName==='INPUT') v=inp.value.trim();
+        if (v==='' || v==null) return; if (jv(tuzVal(id,k))===jv(v)) return; setField(id,k,v,true); n++; });
+      setField(id,'tuz_link',h); m.onclick=null; closeModal(); saveState(id); render(); toast(n?`Записано полей: ${n}`:'Связано'); } };
+}
+
 // ---------------- режим «Заполнить по фото» ----------------
 // Сверху закреплена лента фото блока (нажатое фото — крупно), под ней — что осталось заполнить.
 // Строки, заполненные до входа в режим, скрыты; то, что заполняете сейчас, остаётся на месте до выхода.
@@ -643,7 +698,7 @@ function blockHTML(id){
    ${[['tuz','ТУЗ'],['turr','ТУРР']].map(([x,t])=>`<span class="pl">Программа ${t}</span>${['site','scada'].map(w=>{ const k='prog_'+x+'_'+w, v=progVal(id,k); return `<button class="pc ${v==='да'?'y':v==='нет'?'n':v==='частично'?'p':''}" data-act="pcyc" data-id="${esc(id)}" data-k="${k}">${esc(v||'—')}</button>`; }).join('')}`).join('')}</div>
   <div class="visit"><span class="small" id="lastp">${lastpHTML(id)}</span>
    <button class="vbtn" data-act="pvisit" data-id="${esc(id)}" title="Отметить проверку программы сегодня">${ICON.check} сегодня</button></div>
-  ${b.shared?`<div class="note">Общий ТУЗ с блоком ${esc(b.shared)}</div>`:''}
+  ${tuzLinkHTML(id)}
   ${b.issues?`<div class="note"><b>Ранее:</b> ${esc(b.issues)}</div>`:''}
   <div class="visit"><span class="small" id="lastv">${lastvHTML(id)}</span>
    <button class="vbtn" data-act="visit" data-id="${esc(id)}" title="Отметить обход оборудования сегодня">${ICON.check} сегодня</button></div></div>
@@ -1245,7 +1300,7 @@ function blockIpHTML(id){
 // ---------------- защита данных и проверка изменений ----------------
 const ADMIN_PUB = {"kty":"EC","crv":"P-256","x":"uLuFa6DZqO8fPjj20bPqbtNzQSeQpEQJJrhd73T12Go","y":"2xQe-gdymefxORq2ks6E1wEBX35IzJfvFmsDRpnryCg"};
 const RESERVED_SUB = ['abdugan','abdygan','abdughan','yerzhanov','erzhanov','yerjanov','erjanov','erzanov','muratul','muratyl'];
-const RESERVED_WORD = ['abdu'];
+const RESERVED_WORD = ['abdu','gani','ghani','gany','abdy'];
 const TRL={'а':'a','б':'b','в':'v','г':'g','ғ':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','і':'i','к':'k','қ':'k','л':'l','м':'m','н':'n','ң':'n','о':'o','ө':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ұ':'u','ү':'u','ф':'f','х':'kh','һ':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya','ә':'a'};
 function reservedName(n){
   const s=String(n||'').normalize('NFKD').replace(/[̀-ͯ​-‏⁠﻿]/g,'').toLowerCase().replace(/[Ѐ-ӿ]/g,c=>TRL[c]!=null?TRL[c]:c);
@@ -1867,6 +1922,9 @@ document.addEventListener('click', async e=>{
     case 'open': if (S.filter==='todo') enterFill(id); else if (S.fill && S.fill.id!==id) S.fill=null; go('b-'+encodeURIComponent(id)); break;
     case 'fenter': enterFill(id); render(); scrollTo(0,0); break;
     case 'fexit': S.fill=null; render(); break;
+    case 'tzpick': tuzPick(id); break;
+    case 'tzpull': tuzPull(id, k); break;
+    case 'tzoff': if (await confirmBox(`Отвязать ТУЗ от ${bname(tuzHost(id)||'')}? Уже записанные данные останутся.`,'Отвязать')){ setField(id,'tuz_link',null); render(); } break;
     case 'fpic': case 'fcat': case 'fstep': if(S.fill){
         if (a==='fcat'){ S.fill.cat=k; S.fill.pid=null; S.fill.hidePic=false; }
         else if (a==='fstep'){ const L=photosOf(S.fill.id).filter(p=>catOf(p)===S.fill.cat), i=L.findIndex(p=>p.id===S.fill.pid); if(L.length) S.fill.pid=L[(i+ +k+L.length)%L.length].id; }
