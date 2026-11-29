@@ -230,7 +230,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.32';
+const APP_VER = '1.33';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1660,6 +1660,7 @@ function syncHTML(){
   <div class="card"><div class="sec">ОТПРАВИТЬ МОИ ДАННЫЕ</div>
    <div class="fld"><span class="l">Фото</span><div class="seg">
     <button class="on" data-act="phmode" data-v="new">новые (${newPh})</button><button data-act="phmode" data-v="all">все (${[...S.photos.values()].filter(p=>!p.noBlob&&!(p.del&&p.del.v)).length})</button><button data-act="phmode" data-v="none">без фото</button></div></div>
+   <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="sqz" style="width:18px;height:18px;flex:none;margin-top:1px"><span>Сжать фото, чтобы файл был меньше 390 МБ — для отправки в чат. <span class="mute">Коллегам отправляйте без сжатия: у них фото останутся в худшем качестве.</span></span></label>
    <div class="small mute" style="margin:6px 0 10px">Все отметки по всем блокам уходят всегда (это мало весит). «Новые фото» — снятые после последней отправки${ls?' ('+fmtDT(ls)+')':''}.</div>
    <button class="btn pri wide" data-act="send">${ICON.share} Отправить мои данные</button></div>
   <div class="card"><div class="sec">ПРИНЯТЬ ДАННЫЕ ОТ КОЛЛЕГИ</div>
@@ -1688,6 +1689,22 @@ function packageData(withBase){
   if (withBase){ d.base={ts:S.baseTs, blocks:[...S.blocks.values()]}; }
   return d;
 }
+// сжатие фото в отправляемом файле до лимита (оригиналы в приложении не меняются)
+const SQZ_LIMIT = 390*1048576;
+async function squeezePhotos(d, ents){
+  let tot=ents.reduce((a,e)=>a+e.blob.size,0) + 3*1048576; if (tot<=SQZ_LIMIT) return 0;
+  const meta=new Map(d.photos.map(p=>[p.id,p])), done=new Set();
+  const levels=[[1600,0.72],[1280,0.66],[1024,0.6],[800,0.55],[640,0.5]];
+  try{
+    for (let li=0; li<levels.length && tot>SQZ_LIMIT; li++){ const [mx,q]=levels[li];
+      const order=[...ents].sort((a,b)=>b.blob.size-a.blob.size); let n=0;
+      for (const e of order){ if (tot<=SQZ_LIMIT) break; if ((e.li??-1)>=li) continue;
+        if (n++%5===0) await busy(`Сжимаю фото: ${(tot/1048576).toFixed(0)} МБ → до ${(SQZ_LIMIT/1048576).toFixed(0)} МБ`);
+        try{ const nb=(await makeImg(e.blob, mx, q)).blob; e.li=li;
+          if (nb && nb.size < e.blob.size){ tot-=e.blob.size-nb.size; e.blob=nb; e.crc=crc32(new Uint8Array(await nb.arrayBuffer())); const id=e.name.slice(7,-4), m=meta.get(id); if(m) m.crc=e.crc; done.add(id); } }catch(err){ console.error(err); } } }
+  } finally { await busy(null); }
+  return done.size;
+}
 async function sendData(){
   const btn=document.querySelector('[data-act=send]'); if(btn){ btn.disabled=true; btn.textContent='Собираю файл…'; }
   try{
@@ -1697,18 +1714,20 @@ async function sendData(){
     let inc=[];
     for (const p of list){ const b=await dbGet('blobs',p.id); if(b){ ents.push({name:'photos/'+p.id+'.jpg', blob:b, crc:p.crc, date:new Date(p.t)}); inc.push(p.id); } }
     d.files=inc;
+    const sqz=$('#sqz') && $('#sqz').checked; let sqzN=0;
+    if (sqz) sqzN=await squeezePhotos(d, ents);
     if (S.admin && ADM) d.invx=await makeInvx(); else if (!S.admin) { const ix=await dbGet('kv','invx'); if(ix) d.invx=ix; const sl=await dbGet('kv','invSealed'); if(sl&&sl.length) d.invs=sl; }
     const z=await sealPackage(d, ents);
     const now=new Date(); const name=safeName(`обход ${S.set.name} ${dstr()} ${pad(now.getHours())}-${pad(now.getMinutes())}`)+'.zip';
     const mb=(z.size/1048576).toFixed(1);
-    const m=openModal(`<h3>Файл готов</h3><div class="small mute" style="margin-bottom:12px">${esc(name)} · ${mb} МБ · фото: ${inc.length}</div>
+    const m=openModal(`<h3>Файл готов</h3><div class="small mute" style="margin-bottom:12px">${esc(name)} · ${mb} МБ · фото: ${inc.length}${sqzN?` · сжато фото: ${sqzN}`:''}</div>
       <button class="btn pri wide" data-m="share">${ICON.share} Поделиться (Telegram, WhatsApp…)</button>
       <button class="btn wide" data-m="save" style="margin-top:8px">${ICON.dl} Сохранить файл</button>
       <button class="btn wide" data-m="close" style="margin-top:8px">Закрыть</button>`);
     m.onclick=async e=>{ const b=e.target.closest('[data-m]'); if(!b){ if(e.target===m){ closeModal(); } return; }
       if (b.dataset.m==='close'){ closeModal(); render(); return; }
       const ok=await shareOrSave(z,name,'application/zip',b.dataset.m==='share');
-      if (ok){ S.set.lastSend=Date.now(); await saveSet(); S.log.push({t:Date.now(), m:`Отправлено: ${name} (${mb} МБ, фото ${inc.length})`}); saveLog(); toast(b.dataset.m==='share'?'Отправлено':'Файл сохранён'); closeModal(); render(); }
+      if (ok){ S.set.lastSend=Date.now(); await saveSet(); S.log.push({t:Date.now(), m:`Отправлено: ${name} (${mb} МБ, фото ${inc.length}${sqzN?', сжато '+sqzN:''})`}); saveLog(); toast(b.dataset.m==='share'?'Отправлено':'Файл сохранён'); closeModal(); render(); }
     };
   }catch(e){ console.error(e); toast('Ошибка: '+e.message); }
   if(btn){ btn.disabled=false; btn.innerHTML=ICON.share+' Отправить мои данные'; }
