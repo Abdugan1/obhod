@@ -230,7 +230,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.33';
+const APP_VER = '1.34';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1501,6 +1501,8 @@ async function signOwn(){ // при включении режима — подп
   for (const p of S.photos.values()) if (p.dev===S.set.dev) await admSignPhoto(p);
 }
 const lww = (a,c) => !c || a.t>c.t || (a.t===c.t && String(a.d||'')>String(c.d||''));
+// фото пришло с другим crc (сжатая копия ↔ оригинал): запись должна описывать тот файл, что реально лежит
+async function adoptCrc(cur, p, sig){ if (p.crc==null || cur.crc===p.crc) return; cur.crc=p.crc; if (sig) cur.s=sig; else if (p.s && phMsg(p)===phMsg(cur)) cur.s=p.s; else { delete cur.s; await admSignPhoto(cur); } }
 async function crcOk(bl, crc){ if (crc==null) return true; return crc32(new Uint8Array(await bl.arrayBuffer()))===crc; }
 let PEND={};
 const savePend = () => dbPut('kv','pend',PEND);
@@ -1557,7 +1559,9 @@ async function adminMerge(d, z, from, tot){
     let chp=false;
     for (const k of PMK){ const x=p[k], y=cur[k]; if (!x || (y && x.t<=y.t)) continue; if (y && jv(y.v)===jv(x.v)) continue;
       if (x.s && await admOk(pmMsg(p.id,k,x),x.s)){ cur[k]=x; chp=true; } else qe({kind:'pm', block:cur.block, key:p.id+'.'+k, pid:p.id, fk:k, nu:x}); }
-    if (cur.noBlob && !(cur.del&&cur.del.v)){ const bl=await blobOf(p); if(bl){ await dbPut('blobs',p.id,bl); delete cur.noBlob; chp=true; } }
+    if (cur.noBlob && !(cur.del&&cur.del.v)){ let sig=null, okc=p.crc==null || p.crc===cur.crc;
+      if (!okc){ const m2=phMsg({...cur, crc:p.crc}); for (const x of [p.s, cur.s]) if (x && await admOk(m2,x)){ sig=x; okc=true; break; } }
+      const bl=okc ? await blobOf(p) : null; if(bl){ await dbPut('blobs',p.id,bl); delete cur.noBlob; if (sig) await adoptCrc(cur,p,sig); chp=true; } }
     if (cur.del && cur.del.v){ dbDel('blobs',p.id); dbDel('thumbs',p.id); }
     if (chp) await dbPut('photos',p.id,cur);
   }
@@ -1701,7 +1705,7 @@ async function squeezePhotos(d, ents){
       for (const e of order){ if (tot<=SQZ_LIMIT) break; if ((e.li??-1)>=li) continue;
         if (n++%5===0) await busy(`Сжимаю фото: ${(tot/1048576).toFixed(0)} МБ → до ${(SQZ_LIMIT/1048576).toFixed(0)} МБ`);
         try{ const nb=(await makeImg(e.blob, mx, q)).blob; e.li=li;
-          if (nb && nb.size < e.blob.size){ tot-=e.blob.size-nb.size; e.blob=nb; e.crc=crc32(new Uint8Array(await nb.arrayBuffer())); const id=e.name.slice(7,-4), m=meta.get(id); if(m) m.crc=e.crc; done.add(id); } }catch(err){ console.error(err); } } }
+          if (nb && nb.size < e.blob.size){ tot-=e.blob.size-nb.size; e.blob=nb; e.crc=crc32(new Uint8Array(await nb.arrayBuffer())); const id=e.name.slice(7,-4), m=meta.get(id); if(m){ m.crc=e.crc; if (m.s && S.admin && ADM) m.s=await admSign(phMsg(m)); } done.add(id); } }catch(err){ console.error(err); } } }
   } finally { await busy(null); }
   return done.size;
 }
@@ -1808,7 +1812,7 @@ async function importFiles(files){
           if (p.s && !cur.s && phMsg(p)===phMsg(cur)) cur.s=p.s; }
         if (S.admin && PEND[p.id]){ if (PEND[p.id].hasBlob && !(cur.del&&cur.del.v)) delete cur.noBlob; delete PEND[p.id]; }
         if (wasDel && !(cur.del&&cur.del.v) && !(await dbGet('blobs',p.id))) cur.noBlob=true;
-        if (cur.noBlob && fl.has(p.id) && !(cur.del&&cur.del.v)){ const ent=z.get('photos/'+p.id+'.jpg'); if(ent){ const bl=await ent.blob(); if (await crcOk(bl,p.crc)){ await dbPut('blobs',p.id,new Blob([bl],{type:'image/jpeg'})); delete cur.noBlob; } else tot.bad++; } }
+        if (cur.noBlob && fl.has(p.id) && !(cur.del&&cur.del.v)){ const ent=z.get('photos/'+p.id+'.jpg'); if(ent){ const bl=await ent.blob(); if (await crcOk(bl,p.crc)){ await dbPut('blobs',p.id,new Blob([bl],{type:'image/jpeg'})); delete cur.noBlob; await adoptCrc(cur,p); } else tot.bad++; } }
         if (cur.del && cur.del.v){ dbDel('blobs',p.id); dbDel('thumbs',p.id); }
         S.photos.set(p.id,cur); await dbPut('photos',p.id,cur);
        }catch(e){ console.error(e); tot.perr++; }
