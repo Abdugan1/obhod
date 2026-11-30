@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.47';
+const APP_VER = '1.48';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1883,11 +1883,11 @@ async function xlsxBlob(sheetName, sh){
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="2" topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="13"/><cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
-<sheetData>${rowsXml}</sheetData>${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}
+<sheetData>${rowsXml}</sheetData>${sh.filter?`<autoFilter ref="${sh.filter}"/>`:''}${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}
 <pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   const wbx=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xesc(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
-<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${xesc(sheetName)}'!$1:$2</definedName></definedNames></workbook>`;
+<definedNames>${sh.filter?`<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${xesc(sheetName)}'!${sh.filter.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2')}</definedName>`:''}<definedName name="_xlnm.Print_Titles" localSheetId="0">'${xesc(sheetName)}'!$1:$2</definedName></definedNames></workbook>`;
   const D=new Date();
   return zipBlob([
     {name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`, date:D},
@@ -1999,7 +1999,7 @@ async function gdReport(o){
         if (k==='zal') row.push({v:b.zal??'',s:8});
         else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
         else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
-      const shared=(k,c)=>{ if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && String(c.v).startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:id===grp[0]?c.v:'', s:GD_SHADE[c.s]||c.s}; } return c; };
+      const shared=(k,c)=>{ if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && String(c.v).startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:c.v, s:GD_SHADE[c.s]||c.s}; } return c; };   // значение и в скрытых ячейках объединения — чтобы фильтр не прятал второй блок
       if (exist) row.push(shared('T_exist', gdCell(b,'T_exist')));
       for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz,near));
       for (const [,k] of tuz){ let c=gdCell(b,k);
@@ -2008,6 +2008,7 @@ async function gdReport(o){
       rows.push(row); }
     if (multi){ const r1n=rows.length; for (const n of sharedCols){ const c=colL(n); merges.push(`${c}${r0}:${c}${r1n}`); } }
   }
+  const filter=`A2:${colL(r2.length)}${rows.length}`;   // фильтры по строке заголовков
   rows.push([]);
   if (on('notes')){
     const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
@@ -2016,7 +2017,7 @@ async function gdReport(o){
     if (groupsTxt.length && exist) notes.push('Общий ТУЗ (объединённые ячейки): '+groupsTxt.join('; ')+'.');
     for (const t of notes) rows.push([{v:t,s:18}]);
   }
-  return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights});
+  return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights, filter});
 }
 // окно выгрузки: какие столбцы включить
 function gdDialog(){
