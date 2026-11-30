@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.36';
+const APP_VER = '1.37';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1900,17 +1900,19 @@ const GD_TUZ = [['ТУЗ имеется','T_exist'],['ШУ имеется','T_ca
 const GD_TURR = [['ШУ имеется','R_cab'],['ПЛК','R_plc'],['Модуль RS-485','R_rs'],['Модуль AI','R_ai'],['Блок питания','R_psu'],['ИБП','RUPS'],['Антенна','R_ant'],['PoE','R_poe'],
   ['Свитч / хаб','R_sw'],['Панель','R_hmi'],['Датчик давл. ПР','R_dd']];
 const GD_INFO = [['Залежь','zal'],['Извлечено из недр','extr'],['Расход H2SO4, т','acid']];
-const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУЗ в SCADA','prog_tuz_scada'],['ТУРР на месте','prog_turr_site'],['ТУРР в SCADA','prog_turr_scada']];
+const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУРР на месте','prog_turr_site'],['ТУЗ в SCADA','prog_tuz_scada'],['ТУРР в SCADA','prog_turr_scada']];
 const GD_DEF_LIM = 100;
 const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM, order:'num'}, S.set.gd||{});
 const GD_SHARED = new Set(['T_exist','T_cab','T_plc','T_rs','T_ai','T_ao','T_psu','UPS','T_ant','T_poe','T_sw','T_hmi']);   // общее «железо» ТУЗ — в объединённых ячейках
 const GD_SHADE = {8:21, 14:22, 15:23};
-// «лучшие сверху»: сначала где программы залиты, потом — где больше заполнено, потом — где меньше нехватки
+// «лучшие сверху»: 1) все нужные программы залиты и на месте, и в SCADA; 2) сколько сторон (ТУЗ, ТУРР) так залито; 3) сколько программ залито всего; 4) заполненность; 5) меньше нехватки
 function gdScore(id, lim){
-  const tn=fv(id,'turr_need'), ks=[]; if (gfv(id,'f:T_exist')!==0) ks.push('prog_tuz_site','prog_tuz_scada'); if (tn==='да') ks.push('prog_turr_site','prog_turr_scada');
-  const pv={'да':1,'частично':0.5}, prog=ks.length ? ks.reduce((a,k)=>a+(pv[progVal(id,k)]||0),0)/ks.length : 0;
+  const tn=fv(id,'turr_need'), pv={'да':1,'частично':0.5}, sides=[];
+  if (gfv(id,'f:T_exist')!==0) sides.push(['prog_tuz_site','prog_tuz_scada']); if (tn==='да') sides.push(['prog_turr_site','prog_turr_scada']);
+  const both=sides.filter(([a,b])=>progVal(id,a)==='да' && progVal(id,b)==='да').length;
+  const cnt=sides.flat().reduce((x,k)=>x+(pv[progVal(id,k)]||0),0);
   const ap=applicable(id), fill=(ap.filter(k=>gfv(id,'f:'+k)!==undefined).length + (tn?1:0))/(ap.length+1);
-  return [prog, fill, -gaps(id).bad.length];
+  return [sides.length && both===sides.length ? 1 : 0, both, cnt, fill, -gaps(id).bad.length];
 }
 function gdOrder(BL, o, lim){
   const groups=[], seen=new Set();
@@ -1992,7 +1994,7 @@ async function gdReport(o){
   if (turr.length) notes.push(`ТУРР не дальше ${lim} м от ТУЗ — отдельный ШУ в ТУРР не нужен (хватает ШУ ТУЗ). Если он там всё же стоит, его состав показан серым и нехваткой не считается.`);
   const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
   if (groupsTxt.length) notes.push('Общий ТУЗ (один шкаф на несколько блоков): '+groupsTxt.join('; ')+'. Такие блоки стоят рядом, общее оборудование ТУЗ — в объединённых затенённых ячейках; клапан, датчики, ТУРР и программы — у каждого блока свои.');
-  if (o.order==='best') notes.push('Порядок: сверху блоки с залитыми программами (на месте и в SCADA), затем — где больше заполнено и меньше нехватки.');
+  if (o.order==='best') notes.push('Порядок: сверху блоки, где программа залита и на месте, и в SCADA (ТУЗ и ТУРР), затем — где залито больше программ, затем — где больше заполнено и меньше нехватки.');
   for (const t of notes) rows.push([{v:t,s:18}]);
   return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights});
 }
@@ -2004,7 +2006,7 @@ function gdDialog(){
   const m=openModal(`<h3>Сводка для руководства</h3>
     <div class="small mute" style="margin-bottom:8px">Отметьте, что включить в Excel. Выбор запоминается.</div>
     <div class="fld"><span class="l">Порядок блоков</span><span class="seg" id="gdOrd"><button data-ord="num" class="${o.order!=='best'?'on':''}">по номеру</button><button data-ord="best" class="${o.order==='best'?'on':''}">лучшие сверху</button></span></div>
-    <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программы залиты, потом — где больше заполнено.</div>
+    <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программа залита и на месте, и в SCADA, потом — где залито больше программ, потом — где больше заполнено.</div>
     <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
     <div style="max-height:52vh;overflow:auto">
     ${sec('Блок','i',GD_INFO)}${sec('Программа залита','p',GD_PROG)}${sec('ШУ ТУЗ','t',GD_TUZ)}${sec('ШУ ТУРР','r',[['Необходим','turr_need'],...GD_TURR])}
