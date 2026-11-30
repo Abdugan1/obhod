@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.41';
+const APP_VER = '1.42';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1840,12 +1840,12 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="0.0"/></numFmts>
 <fonts count="8"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font>
-<font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFC00000"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FFA6A6A6"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FF595959"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FF9C5700"/><name val="Arial"/></font></fonts>
+<font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFC00000"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FFA6A6A6"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FF595959"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFC99700"/><name val="Arial"/></font></fonts>
 <fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEDED"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEB9C"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFA6A6A6"/></left><right style="thin"><color rgb="FFA6A6A6"/></right><top style="thin"><color rgb="FFA6A6A6"/></top><bottom style="thin"><color rgb="FFA6A6A6"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="25">
+<cellXfs count="26">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -1870,7 +1870,8 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="7" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 async function xlsxBlob(sheetName, sh){
   const rowsXml = sh.rows.map((row,i)=>{ const r=i+1, ht=sh.heights&&sh.heights[r];
@@ -1905,7 +1906,8 @@ const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУРР на ме
 const GD_DEF_LIM = 100;
 const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM, order:'num'}, S.set.gd||{});
 const GD_SHARED = new Set(['T_exist','T_cab','T_plc','T_rs','T_ai','T_ao','T_psu','UPS','T_ant','T_poe','T_sw','T_hmi']);   // общее «железо» ТУЗ — в объединённых ячейках
-const GD_SHADE = {8:21, 14:22, 15:23};
+const GD_SHADE = {8:21, 14:22, 15:23, 24:25};
+const GD_TUZ_IN = new Set(['T_plc','T_rs','T_ai','T_ao','T_psu','UPS','T_poe','T_sw','T_hmi']), GD_TURR_IN = new Set(['R_plc','R_rs','R_ai','R_psu','RUPS','R_poe','R_sw','R_hmi']);   // что стоит внутри шкафа
 const GD_OPT = new Set(['UPS','RUPS','T_ddv','R_dd']);   // желательно, но не обязательно (как OPT в приложении)
 // «лучшие сверху»: 1) все нужные программы залиты и на месте, и в SCADA; 2) сколько сторон (ТУЗ, ТУРР) так залито; 3) сколько программ залито всего; 4) заполненность; 5) меньше нехватки
 function gdScore(id, lim){
@@ -1939,6 +1941,8 @@ function gdCell(b, k, soft){
   if (k==='T_exist'){ if (exist===undefined) return {v:'',s:8}; if (exist<1) return {v:'нет',s:14};
     const L=tuzGroup(id); return {v: L.length>1 ? 'есть, общий с '+L.filter(x=>x!==id).map(shortName).join(', ') : 'есть', s:8}; }
   if ((k.startsWith('T_') || k==='UPS') && exist===0) return {v:'—',s:15};
+  if (GD_TUZ_IN.has(k) && gfv(id,'f:T_cab')===0) return {v:'—',s:15};     // нет шкафа — нет и его начинки
+  if (GD_TURR_IN.has(k) && fv(id,'f:R_cab')===0) return {v:'—',s:15};
   const NO = soft ? {v:'нет',s:15} : GD_OPT.has(k) ? {v:'нет',s:24} : {v:'нет',s:14};   // необязательное — жёлтым, не красным
   if (k==='UPS' || k==='RUPS'){ const a=(k==='UPS'?['T_ups220','T_ups24','T_bat24']:['R_ups','R_ups24','R_bat24']).map(x=>gfv(id,'f:'+x)).filter(x=>x!==undefined); return !a.length?{v:'',s:8}:Math.max(...a)>=1?{v:'есть',s:8}:NO; }
   if (need(b,k)===0) return {v:'—',s:15};
@@ -1950,9 +1954,14 @@ function gdCell(b, k, soft){
   if (k==='R_plc' && plcOk(fv(id,'rplc_ver'),'R')==='нет') return {v:'не подходит', s: soft?15:14};
   return {v:'есть',s:8};
 }
-function gdProg(id, k, tn, noTuz){
-  if (noTuz && k.includes('tuz')) return {v:'—',s:15};
-  const v=progVal(id,k);   // программы ТУЗ и ТУРР отмечаются отдельно, даже если ШУ общий if (v===undefined) return {v:'',s:8};
+function gdProg(id, k, tn, noTuz, near){
+  const tuzNoCab = noTuz || gfv(id,'f:T_cab')===0, rcab=fv(id,'f:R_cab');
+  if (k.includes('tuz') && tuzNoCab) return {v:'—',s:15};                       // нет ТУЗ или его шкафа — программы нет и быть не может
+  if (k.includes('turr')){ const own = tn==='да' && !near;                       // свой ШУ в ТУРР обязателен
+    if (own ? rcab===0 : (rcab!==undefined && rcab>=1 ? false : tuzNoCab)) return {v:'—',s:15}; }
+  // программы ТУЗ и ТУРР отмечаются отдельно, даже если ШУ общий
+  const v=progVal(id,k);
+  if (v===undefined) return {v:'нет',s:14};                                      // не отмечено — значит не залита
   return {v, s: v==='нет'?14:8};
 }
 function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
@@ -1984,7 +1993,7 @@ async function gdReport(o){
         if (k==='zal') row.push({v:b.zal??'',s:8});
         else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
         else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
-      for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz));
+      for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz,near));
       for (const [,k] of tuz){ let c=gdCell(b,k);
         if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && c.v.startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:id===grp[0]?c.v:'', s:GD_SHADE[c.s]||c.s}; }
         row.push(c); }
@@ -1993,7 +2002,7 @@ async function gdReport(o){
     if (multi){ const r1n=rows.length; tuz.forEach(([,k],j)=>{ if (GD_SHARED.has(k)){ const c=colL(tuzCol0+j+1); merges.push(`${c}${r0}:${c}${r1n}`); } }); }
   }
   rows.push([]);
-  const notes=['«есть» — стоит хотя бы один. Пусто — блок ещё не проверен. «—» — не нужно. Красным — извлечено ≈ 90 % и больше, расход кислоты 0, а также чего нет из обязательного. Жёлтым — нет желательного, но не обязательного (ИБП, датчики давления ВР и ПР).'];
+  const notes=['«есть» — стоит хотя бы один. Пусто — блок ещё не проверен. «—» — не нужно, либо нет ТУЗ или шкафа (тогда нет и программы). Программа не отмечена — «нет». Красным — извлечено ≈ 90 % и больше, расход кислоты 0, а также чего нет из обязательного. Жёлтым шрифтом — нет желательного, но не обязательного (ИБП, датчики давления ВР и ПР).'];
   if (turr.length) notes.push(`ТУРР не дальше ${lim} м от ТУЗ — отдельный ШУ в ТУРР не требуется, ТУРР управляется от ШУ ТУЗ. Если он там всё же стоит, его состав показан серым и нехваткой не считается.`);
   const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
   if (groupsTxt.length) notes.push('Общий ТУЗ (один шкаф на несколько блоков): '+groupsTxt.join('; ')+'. Такие блоки стоят рядом, общее оборудование ТУЗ — в объединённых затенённых ячейках; клапан, датчики, ТУРР и программы — у каждого блока свои.');
