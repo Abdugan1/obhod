@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.38';
+const APP_VER = '1.39';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1907,8 +1907,8 @@ const GD_SHARED = new Set(['T_exist','T_cab','T_plc','T_rs','T_ai','T_ao','T_psu
 const GD_SHADE = {8:21, 14:22, 15:23};
 // «лучшие сверху»: 1) все нужные программы залиты и на месте, и в SCADA; 2) сколько сторон (ТУЗ, ТУРР) так залито; 3) сколько программ залито всего; 4) заполненность; 5) меньше нехватки
 function gdScore(id, lim){
-  const tn=fv(id,'turr_need'), pv={'да':1,'частично':0.5}, sides=[];
-  if (gfv(id,'f:T_exist')!==0) sides.push(['prog_tuz_site','prog_tuz_scada']); if (tn==='да') sides.push(['prog_turr_site','prog_turr_scada']);
+  const tn=fv(id,'turr_need'), pv={'да':1,'частично':0.5}, sides=[];   // ТУРР-программа нужна всегда — и при своём ШУ, и при общем с ТУЗ
+  if (gfv(id,'f:T_exist')!==0) sides.push(['prog_tuz_site','prog_tuz_scada']); sides.push(['prog_turr_site','prog_turr_scada']);
   const both=sides.filter(([a,b])=>progVal(id,a)==='да' && progVal(id,b)==='да').length;
   const cnt=sides.flat().reduce((x,k)=>x+(pv[progVal(id,k)]||0),0);
   const ap=applicable(id), fill=(ap.filter(k=>gfv(id,'f:'+k)!==undefined).length + (tn?1:0))/(ap.length+1);
@@ -1948,9 +1948,8 @@ function gdCell(b, k, soft){
   return {v:'есть',s:8};
 }
 function gdProg(id, k, tn, noTuz){
-  if (noTuz && (k.includes('tuz') || tn==='нет')) return {v:'—',s:15};
-  // ТУРР без своего ШУ работает от ШУ ТУЗ — его программа та же, что у ТУЗ
-  const v=progVal(id, k.includes('turr') && tn==='нет' ? k.replace('turr','tuz') : k); if (v===undefined) return {v:'',s:8};
+  if (noTuz && k.includes('tuz')) return {v:'—',s:15};
+  const v=progVal(id,k);   // программы ТУЗ и ТУРР отмечаются отдельно, даже если ШУ общий if (v===undefined) return {v:'',s:8};
   return {v, s: v==='нет'?14:8};
 }
 function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
