@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.43';
+const APP_VER = '1.44';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -2004,7 +2004,7 @@ async function gdReport(o){
   rows.push([]);
   if (on('notes')){
     const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
-    const notes=['Обозначения: «есть» — установлено; «нет» красным — отсутствует; «нет» жёлтым — отсутствует (не обязательно); «—» — не требуется или нет ТУЗ/шкафа.'];
+    const notes=['Обозначения: «есть» — установлено; «нет» красным — отсутствует; «нет» жёлтым — отсутствует; система работает и без него, но установка крайне желательна; «—» — не требуется или нет ТУЗ/шкафа.'];
     if (turr.length) notes.push(`Отдельный ШУ ТУРР не требуется при расстоянии до ТУЗ не более ${lim} м.`);
     if (groupsTxt.length) notes.push('Общий ТУЗ (объединённые ячейки): '+groupsTxt.join('; ')+'.');
     for (const t of notes) rows.push([{v:t,s:18}]);
