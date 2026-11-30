@@ -210,6 +210,7 @@ tr:hover td{background:var(--pri2)}
 }
 .ph-wide{display:none}
 @media(min-width:1000px){.only-m{display:none}}
+.gdg{border-top:1px solid var(--line,#ddd);padding:6px 0}.gdh{display:flex;gap:8px;align-items:center;padding:4px 0}.gdl{display:flex;flex-wrap:wrap;gap:4px 14px;padding-left:24px}.gdc{display:flex;gap:6px;align-items:center;font-size:14px;min-height:30px}
 </style>
 </head>
 <body>
@@ -230,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.34';
+const APP_VER = '1.35';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -270,7 +271,8 @@ const PARENT = k => CABLE_OF[k] || PLACE_OF[k];
 const minOf = (b,k) => { const n=need(b,k); return MINQ[k]!=null ? Math.min(n, MINQ[k]) : n; };
 const PHOTO_CATS = ['ТУЗ','ТУРР','Шкаф ТУЗ','Шкаф ТУРР','Антенна','Датчики','Расходомеры','Другое'];
 const catOf = p => { const c=p.cat?p.cat.v:''; return c==='Шкаф' ? 'Шкаф ТУЗ' : (c||'Другое'); };
-const DEF_PLCV = {AG40:'да', AG31:'нет', AG30:'нет', AE30:'нет'};
+const DEF_PLCV = {AG40:'да', AG31:'нет', AG30:'нет', AE30:'нет'};      // ТУРР (ключи plcv:)
+const DEF_PLCV_T = {AG40:'да', AG31:'да', AG30:'да', AE30:'нет'};     // ТУЗ (ключи plcvT:) — программе ТУЗ хватает AG30/AG31
 const FIELD_LB = {plc_model:'ПЛК ТУЗ', plc_ver:'Версия ПЛК', link:'Кабель ТУРР–ТУЗ', dist:'Расстояние ТУЗ–ТУРР', turr_need:'ШУ в ТУРР необходим',
  fm_tuz:'Расх. не подходят (ТУЗ)', fm_turr:'Расх. не подходят (ТУРР)', cm_tuz:'Комментарий ТУЗ', cm_turr:'Комментарий ТУРР',
  result:'Итог', result_note:'Что мешает', prog:'Программа залита', rplc_model:'ПЛК ТУРР', rplc_ver:'Версия ПЛК ТУРР',
@@ -365,8 +367,8 @@ function setField(id, k, v, noVisit){
 const vKind = v => v.k==='prog' ? 'prog' : 'hw';
 function ensureVisit(id, kind){ const s=st(id), d=dstr(), kk=kind||'hw'; if(!s.visits.some(x=>!x.del && x.d===d && x.by===S.set.name && vKind(x)===kk)){ const v=kind ? {id:uid(), d, t:Date.now(), by:S.set.name, k:kind} : {id:uid(), d, t:Date.now(), by:S.set.name}; s.visits.push(v); admSignVisit(id,v); } }
 function lastVisit(id, kind){ const kk=kind||'hw'; const v=st(id).visits.filter(x=>!x.del && vKind(x)===kk); if(!v.length) return null; return v.reduce((a,b)=> (b.d>a.d || (b.d===a.d && b.t>a.t)) ? b : a); }
-function plcOk(ver){ if(!ver) return ''; const f=st(G).f['plcv:'+ver]; return f ? f.v : (DEF_PLCV[ver]||''); }
-function plcVersions(){ const s=new Set(Object.keys(DEF_PLCV)); for (const k in st(G).f) if (k.startsWith('plcv:')) s.add(k.slice(5)); return [...s]; }
+function plcOk(ver, side){ if(!ver) return ''; const T=side==='T', f=st(G).f[(T?'plcvT:':'plcv:')+ver]; return f ? f.v : ((T?DEF_PLCV_T:DEF_PLCV)[ver]||''); }
+function plcVersions(){ const s=new Set(Object.keys(DEF_PLCV)); for (const k in st(G).f){ if (k.startsWith('plcv:')) s.add(k.slice(5)); else if (k.startsWith('plcvT:')) s.add(k.slice(6)); } return [...s]; }
 function baseNeed(b, id){ return (b.need && b.need[id]!=null) ? b.need[id] : ITEM[id].need; }
 // «надо» по блоку: своё значение (поле n:<id>, синхронизируется) или по умолчанию; кабель нужен, если нужен сам элемент
 function need(b, id){ if (CABLE_OF[id]) return need(b, CABLE_OF[id]) > 0 ? 1 : 0; const o=fv(b.id,'n:'+id); return o!==undefined ? o : baseNeed(b,id); }
@@ -410,8 +412,8 @@ function gaps(id){
     else if (v<mn) bad.push(lb + (n-v>1 ? ' ×'+(n-v) : ''));
     else want.push(lb+': '+v+' из '+n);
   }
-  const ver=fv(id,'plc_ver'); if (fv(id,'f:T_plc')>=1 && !offReason(id,'T_plc') && plcOk(ver)==='нет') bad.push('ПЛК не подходит ('+ver+')');
-  const rver=fv(id,'rplc_ver'); if (turrNeeded(id) && fv(id,'f:R_plc')>=1 && !offReason(id,'R_plc') && plcOk(rver)==='нет') bad.push('ТУРР: ПЛК не подходит ('+rver+')');
+  const ver=fv(id,'plc_ver'); if (fv(id,'f:T_plc')>=1 && !offReason(id,'T_plc') && plcOk(ver,'T')==='нет') bad.push('ПЛК не подходит ('+ver+')');
+  const rver=fv(id,'rplc_ver'); if (turrNeeded(id) && fv(id,'f:R_plc')>=1 && !offReason(id,'R_plc') && plcOk(rver,'R')==='нет') bad.push('ТУРР: ПЛК не подходит ('+rver+')');
   return {bad, want};
 }
 const shortages = id => gaps(id).bad;
@@ -611,7 +613,7 @@ function itemHTML(id, b, k){
     <button data-act="inc" data-id="${esc(id)}" data-k="${k}" aria-label="Плюс">+</button></div></div>${cab}</div>`;
 }
 function plcSubHTML(id, pre){
-  const mk=pre+'plc_model', vk=pre+'plc_ver', model=fv(id,mk), ver=fv(id,vk), ok=plcOk(ver);
+  const mk=pre+'plc_model', vk=pre+'plc_ver', model=fv(id,mk), ver=fv(id,vk), ok=plcOk(ver, pre?'R':'T');
   return `<div class="plcsub"><div class="cab">Модель: ${segHTML('set',id,mk,['1214','1215','другой'],model)}</div>
    <div class="cab">Версия: ${segHTML('set',id,vk,[...plcVersions(),'другая'],ver)}</div>
    ${ver==='другая'?`<div class="cab">Какая: <input type="text" data-inp="${vk}_txt" data-id="${esc(id)}" value="${esc(fv(id,vk+'_txt')||'')}" style="max-width:160px;min-height:36px"></div>`:''}
@@ -744,7 +746,7 @@ async function loadFull(){ for (const img of document.querySelectorAll('img[data
 const secRows = (id,b,L) => L.map(a=>itemHTML(id,b,a[0])).join('');
 function blockHTML(id){
   const b=S.blocks.get(id), lv=lastVisit(id), acid=b.acid||0;
-  const ver=fv(id,'plc_ver'), ok=plcOk(ver), model=fv(id,'plc_model');
+  const ver=fv(id,'plc_ver'), ok=plcOk(ver,'T'), model=fv(id,'plc_model');
   const tn=fv(id,'turr_need'), link=fv(id,'f:L_cab');
   const vers=plcVersions();
   const ph=photosOf(id);
@@ -1574,7 +1576,7 @@ function fmtV(v){ if (v==null || v==='') return '—'; if (typeof v==='object') 
 function invItemName(e){ const it=invOf(e.block)[e.iid||e.key]; const src=it||e.nu; return (src && src.f && src.f.name && src.f.name.v) || 'позиция'; }
 function qLabel(e){
   switch(e.kind){
-    case 'f': if (e.block===G){ if(e.key.startsWith('ip:')) return 'IP '+e.key.slice(3); if(e.key.startsWith('plcv:')) return 'Версия ПЛК '+e.key.slice(5); return e.key; } return fieldLabel(e.key);
+    case 'f': if (e.block===G){ if(e.key.startsWith('ip:')) return 'IP '+e.key.slice(3); if(e.key.startsWith('plcv:')) return 'Версия ПЛК (ТУРР) '+e.key.slice(5); if(e.key.startsWith('plcvT:')) return 'Версия ПЛК (ТУЗ) '+e.key.slice(6); return e.key; } return fieldLabel(e.key);
     case 'v': return 'Отметка обхода ('+(vKind(e.nu)==='prog'?'программа':'оборудование')+') '+fmtD(e.nu.d);
     case 'vdel': return 'Удаление отметки обхода '+fmtD(e.nu.d);
     case 'ph': return 'Новое фото · '+catOf(e.nu);
@@ -1839,11 +1841,11 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="0.0"/></numFmts>
 <fonts count="7"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font>
 <font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFC00000"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FFA6A6A6"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FF595959"/><name val="Arial"/></font></fonts>
-<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill></fills>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFA6A6A6"/></left><right style="thin"><color rgb="FFA6A6A6"/></right><top style="thin"><color rgb="FFA6A6A6"/></top><bottom style="thin"><color rgb="FFA6A6A6"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="19">
+<cellXfs count="21">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -1863,6 +1865,8 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" textRotation="90" wrapText="1"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 async function xlsxBlob(sheetName, sh){
   const rowsXml = sh.rows.map((row,i)=>{ const r=i+1, ht=sh.heights&&sh.heights[r];
@@ -1892,54 +1896,104 @@ const GD_TUZ = [['ТУЗ имеется','T_exist'],['ШУ имеется','T_ca
   ['Антенна','T_ant'],['PoE','T_poe'],['Свитч / хаб','T_sw'],['Панель','T_hmi'],['Электроклапан','T_valve'],['Датчик давл. кислоты','T_ddk'],['Датчик давл. ВР','T_ddv']];
 const GD_TURR = [['ШУ имеется','R_cab'],['ПЛК','R_plc'],['Модуль RS-485','R_rs'],['Модуль AI','R_ai'],['Блок питания','R_psu'],['ИБП','RUPS'],['Антенна','R_ant'],['PoE','R_poe'],
   ['Свитч / хаб','R_sw'],['Панель','R_hmi'],['Датчик давл. ПР','R_dd']];
-// одна ячейка «что есть»: '' — не проверено, «есть», «нет», «1 из 2», «—» — не нужно / нет ТУЗ
-function gdCell(b, k){
-  const id=b.id;
-  if (k==='T_exist'){ const v=fv(id,'f:T_exist'); return v===undefined?{v:'',s:8}:v>=1?{v:'есть',s:8}:{v:'нет',s:14}; }
-  if ((k.startsWith('T_') || k==='UPS') && fv(id,'f:T_exist')===0) return {v:'—',s:15};
-  if (k==='UPS' || k==='RUPS'){ const a=(k==='UPS'?['T_ups220','T_ups24','T_bat24']:['R_ups','R_ups24','R_bat24']).map(x=>fv(id,'f:'+x)).filter(x=>x!==undefined); return !a.length?{v:'',s:8}:Math.max(...a)>=1?{v:'есть',s:8}:{v:'нет',s:14}; }
-  const n=need(b,k); if (n===0) return {v:'—',s:15};
-  const v=effV(id,k); if (v===undefined) return {v:'',s:8};
+const GD_INFO = [['Залежь','zal'],['Извлечено из недр','extr'],['Расход H2SO4, т','acid']];
+const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУЗ в SCADA','prog_tuz_scada'],['ТУРР на месте','prog_turr_site'],['ТУРР в SCADA','prog_turr_scada']];
+const GD_DEF_LIM = 100;
+const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM}, S.set.gd||{});
+// общий ТУЗ: «железо» одно на группу — берём самую свежую запись среди блоков группы
+function gfv(id,k){ if (!TUZ_SHARED.has(k)) return fv(id,k); const L=tuzGroup(id); if (L.length<2) return fv(id,k);
+  let best=null; for (const g of L){ const f=st(g).f[k]; if (f && f.v!=null && (!best || f.t>best.t)) best=f; } return best ? best.v : undefined; }
+const shortName = id => bname(id).replace(/^Блок\s*/,'');
+// ТУРР близко к ТУЗ — свой ШУ в ТУРР не обязателен (раньше ставили по шкафу и в ТУЗ, и в ТУРР)
+function turrNear(id, lim){ const d=fv(id,'dist'); return fv(id,'turr_need')==='да' && d!=null && d!=='' && +d<=lim; }
+// одна ячейка «что есть»: '' — не проверено, «есть» (хотя бы один), «нет», «—» — не нужно / нет ТУЗ. soft — нехватка не считается (серым)
+function gdCell(b, k, soft){
+  const id=b.id, exist=gfv(id,'f:T_exist');
+  if (k==='T_exist'){ if (exist===undefined) return {v:'',s:8}; if (exist<1) return {v:'нет',s:14};
+    const L=tuzGroup(id); return {v: L.length>1 ? 'есть, общий с '+L.filter(x=>x!==id).map(shortName).join(', ') : 'есть', s:8}; }
+  if ((k.startsWith('T_') || k==='UPS') && exist===0) return {v:'—',s:15};
+  const NO = soft ? {v:'нет',s:15} : {v:'нет',s:14};
+  if (k==='UPS' || k==='RUPS'){ const a=(k==='UPS'?['T_ups220','T_ups24','T_bat24']:['R_ups','R_ups24','R_bat24']).map(x=>gfv(id,'f:'+x)).filter(x=>x!==undefined); return !a.length?{v:'',s:8}:Math.max(...a)>=1?{v:'есть',s:8}:NO; }
+  if (need(b,k)===0) return {v:'—',s:15};
+  const raw=gfv(id,'f:'+k); if (raw===undefined) return {v:'',s:8};
+  const v = raw + ((k==='T_ai' || k==='T_ao') ? (gfv(id,'f:T_aio')||0) : 0);
   if (v===0 && k==='T_ao' && aoOptional(id)) return {v:'—',s:15};
-  if (v===0) return {v:'нет',s:14};
-  if ((k==='T_plc' || k==='R_plc') && plcOk(fv(id, k==='T_plc'?'plc_ver':'rplc_ver'))==='нет') return {v:'не подходит',s:14};
-  if (v>=n) return {v:'есть',s:8};
-  return {v:`${v} из ${n}`, s: v>=minOf(b,k) || isOpt(id,k) ? 8 : 14};
+  if (v===0) return NO;
+  if (k==='T_plc' && plcOk(gfv(id,'plc_ver'),'T')==='нет') return {v:'не подходит',s:14};
+  if (k==='R_plc' && plcOk(fv(id,'rplc_ver'),'R')==='нет') return {v:'не подходит', s: soft?15:14};
+  return {v:'есть',s:8};
 }
-function gdProg(id){
-  const L=[progVal(id,'prog_tuz_site')]; if (turrNeeded(id)) L.push(progVal(id,'prog_turr_site'));
-  const a=L.filter(x=>x!==undefined); if (!a.length) return {v:'',s:8};
-  if (a.every(x=>x==='да')) return {v:'да',s:8}; if (a.every(x=>x==='нет')) return {v:'нет',s:14}; return {v:'частично',s:8};
+function gdProg(id, k, tn, noTuz){
+  if (k.includes('turr') && tn==='нет') return {v:'—',s:15};
+  if (k.includes('tuz') && noTuz) return {v:'—',s:15};
+  const v=progVal(id,k); if (v===undefined) return {v:'',s:8};
+  return {v, s: v==='нет'?14:8};
 }
-function gdTurrNeed(id){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
+function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
+  if (t==='да' && turrNear(id,lim)) return {v:`не нужен (${dd} м)`+(fv(id,'f:R_cab')>=1?' — ШУ в ТУРР есть':''), s:16};
   if (t==='да') return {v:'да'+(dd!=null?` (${dd} м)`:''), s:17};
   if (t==='нет') return {v:'нет'+(dd!=null?`, ${dd} м`:'')+' — хватит ШУ ТУЗ', s:16};
   return {v:'',s:16}; }
-async function gdReport(){
-  const H1=['№','Блок','Залежь','Извлечено из недр','Расход H2SO4, т','Программа залита'], c0=H1.length+1, ct=c0+GD_TUZ.length, cend=ct+GD_TURR.length;
-  const r1=H1.map(t=>({v:t,s:1})), r2=H1.map(()=>({v:'',s:1}));
-  for (let j=0;j<GD_TUZ.length;j++){ r1.push({v:j?'':'ШУ ТУЗ',s:6}); r2.push({v:GD_TUZ[j][0],s:4}); }
-  r1.push({v:'ШУ ТУРР',s:7}); r2.push({v:'Необходим',s:3});
-  for (let j=0;j<GD_TURR.length;j++){ r1.push({v:'',s:7}); r2.push({v:GD_TURR[j][0],s:5}); }
+async function gdReport(o){
+  o=o||gdOpt(); const off=new Set(o.off||[]), on=k=>!off.has(k), lim=+o.lim>0 ? +o.lim : GD_DEF_LIM;
+  const info=GD_INFO.filter(a=>on(a[1])), prog=GD_PROG.filter(a=>on(a[1])), tuz=GD_TUZ.filter(a=>on(a[1])), turr=[...(on('turr_need')?[['Необходим','turr_need']]:[]), ...GD_TURR.filter(a=>on(a[1]))];
+  const r1=[{v:'№',s:1},{v:'Блок',s:1}], r2=[{v:'',s:1},{v:'',s:1}], cols=[5,11], merges=['A1:A2','B1:B2'];
+  for (const [t] of info){ r1.push({v:t,s:1}); r2.push({v:'',s:1}); const c=colL(r1.length); merges.push(`${c}1:${c}2`); cols.push(t==='Залежь'?7:9); }
+  const grp=(title, list, sT, sC, w) => { if (!list.length) return; const c0=r1.length+1;
+    list.forEach(([t,k],j)=>{ r1.push({v:j?'':title,s:sT}); r2.push({v:t,s:typeof sC==='function'?sC(k):sC}); cols.push(w(t,k)); });
+    if (list.length>1) merges.push(`${colL(c0)}1:${colL(c0+list.length-1)}1`); };
+  grp('Программа залита', prog, 19, 20, ()=>7.5);
+  grp('ШУ ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:t==='ТУЗ имеется'?11:7.5);
+  grp('ШУ ТУРР', turr, 7, k=>k==='turr_need'?3:5, (t,k)=>k==='turr_need'?22:7.5);
   const rows=[r1,r2];
   const BL=[...S.blocks.values()].sort((a,b)=>(a.n||0)-(b.n||0));
-  BL.forEach((b,i)=>{ const id=b.id, ex=b.extr!=null?b.extr/100:null, acid=+(b.acid||0), tn=fv(id,'turr_need');
-    const row=[{v:i+1,s:8},{v:b.name,s:9},{v:b.zal??'',s:8}, ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}, {v:acid,s:acid===0?13:12}, gdProg(id)];
-    for (const [,k] of GD_TUZ) row.push(gdCell(b,k));
-    row.push(gdTurrNeed(id));
-    for (const [,k] of GD_TURR) row.push(tn==='нет'?{v:'—',s:15}:tn==='да'?gdCell(b,k):{v:'',s:8});
+  BL.forEach((b,i)=>{ const id=b.id, tn=fv(id,'turr_need'), near=turrNear(id,lim), noTuz=gfv(id,'f:T_exist')===0;
+    const row=[{v:i+1,s:8},{v:b.name,s:9}];
+    for (const [,k] of info){
+      if (k==='zal') row.push({v:b.zal??'',s:8});
+      else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
+      else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
+    for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz));
+    for (const [,k] of tuz) row.push(gdCell(b,k));
+    for (const [,k] of turr) row.push(k==='turr_need' ? gdTurrNeed(id,lim) : tn==='нет' ? {v:'—',s:15} : tn==='да' ? gdCell(b,k,near) : {v:'',s:8});
     rows.push(row); });
-  rows.push([]); rows.push([{v:'Красным — извлечено ≈ 90 % и больше, расход кислоты 0, а также чего нет. Пусто — блок ещё не проверен. «—» — не нужно.',s:18}]);
-  const cols=[5,11,7,9,9,10, ...GD_TUZ.map(([t])=>t==='ПЛК'?10:7.5), 22, ...GD_TURR.map(()=>7.5)];
-  const merges=['A1:A2','B1:B2','C1:C2','D1:D2','E1:E2','F1:F2',`${colL(c0)}1:${colL(ct-1)}1`,`${colL(ct)}1:${colL(cend)}1`];
+  rows.push([]);
+  const notes=['«есть» — стоит хотя бы один. Пусто — блок ещё не проверен. «—» — не нужно. Красным — извлечено ≈ 90 % и больше, расход кислоты 0, а также чего нет.'];
+  if (turr.length) notes.push(`ТУРР не дальше ${lim} м от ТУЗ — отдельный ШУ в ТУРР не нужен (хватает ШУ ТУЗ). Если он там всё же стоит, его состав показан серым и нехваткой не считается.`);
+  const groups=BL.filter(b=>!tuzHost(b.id) && tuzMembers(b.id).length).map(b=>[b.id, ...tuzMembers(b.id)].map(shortName).join(' + '));
+  if (groups.length && on('T_exist')) notes.push('Общий ТУЗ (один шкаф на несколько блоков, оборудование показано у каждого): '+groups.join('; ')+'.');
+  for (const t of notes) rows.push([{v:t,s:18}]);
   return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights:{1:20, 2:78}});
+}
+// окно выгрузки: какие столбцы включить
+function gdDialog(){
+  const o=gdOpt(), off=new Set(o.off);
+  const box=(k,t)=>`<label class="gdc"><input type="checkbox" data-gk="${esc(k)}" ${off.has(k)?'':'checked'}> ${esc(t)}</label>`;
+  const sec=(title,g,list)=>`<div class="gdg"><label class="gdh"><input type="checkbox" data-gall="${g}"> <b>${title}</b></label><div class="gdl" data-g="${g}">${list.map(([t,k])=>box(k,t)).join('')}</div></div>`;
+  const m=openModal(`<h3>Сводка для руководства</h3>
+    <div class="small mute" style="margin-bottom:8px">Отметьте, что включить в Excel. Выбор запоминается.</div>
+    <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
+    <div style="max-height:52vh;overflow:auto">
+    ${sec('Блок','i',GD_INFO)}${sec('Программа залита','p',GD_PROG)}${sec('ШУ ТУЗ','t',GD_TUZ)}${sec('ШУ ТУРР','r',[['Необходим','turr_need'],...GD_TURR])}
+    </div>
+    <button class="btn pri wide" data-m="go" style="margin-top:10px">${ICON.dl} Выгрузить Excel</button>
+    <button class="btn wide" data-m="close" style="margin-top:8px">Отмена</button>`);
+  const sync=()=>m.querySelectorAll('[data-gall]').forEach(a=>{ const L=[...m.querySelectorAll(`[data-g="${a.dataset.gall}"] input`)]; const n=L.filter(x=>x.checked).length; a.checked=n===L.length; a.indeterminate=n>0&&n<L.length; });
+  sync();
+  m.onchange=e=>{ const a=e.target.closest('[data-gall]'); if (a) m.querySelectorAll(`[data-g="${a.dataset.gall}"] input`).forEach(x=>x.checked=a.checked); sync(); };
+  m.onclick=async e=>{ const b=e.target.closest('[data-m]'); if(!b){ if(e.target===m) closeModal(); return; }
+    if (b.dataset.m==='close'){ closeModal(); return; }
+    const o2={off:[...m.querySelectorAll('[data-gk]')].filter(x=>!x.checked).map(x=>x.dataset.gk), lim:+$('#gdLim').value>0 ? +$('#gdLim').value : GD_DEF_LIM};
+    S.set.gd=o2; await saveSet(); closeModal();
+    const z=await gdReport(o2); await shareOrSave(z, `Сводка ГТП — Харасан-1 — ${fmtD(dstr())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    S.log.push({t:Date.now(), m:'Сводка для руководства выгружена'}); saveLog(); };
 }
 
 // ---------------- отчёт и CSV ----------------
 function rowData(b){
   const id=b.id, lv=lastVisit(id), gg=gaps(id), sh=gg.bad;
   return {id:b.id, n:b.n, name:b.name, zal:b.zal, extr:b.extr, extr_txt:b.extr_txt, acid:b.acid||0, prog:progShort(id), p1:progVal(id,'prog_tuz_site')||'', p2:progVal(id,'prog_tuz_scada')||'', p3:progVal(id,'prog_turr_site')||'', p4:progVal(id,'prog_turr_scada')||'', plast:(lastVisit(id,'prog')||{}).d||'', last:lv?lv.d:'', by:lv?lv.by:'',
-    pct:Math.round(progress(id)*100), model:fv(id,'plc_model')||'', ver:(fv(id,'plc_ver')==='другая'?fv(id,'plc_ver_txt'):fv(id,'plc_ver'))||'', ok:plcOk(fv(id,'plc_ver')),
+    pct:Math.round(progress(id)*100), model:fv(id,'plc_model')||'', ver:(fv(id,'plc_ver')==='другая'?fv(id,'plc_ver_txt'):fv(id,'plc_ver'))||'', ok:plcOk(fv(id,'plc_ver'),'T'),
     rmodel:fv(id,'rplc_model')||'', rver:(fv(id,'rplc_ver')==='другая'?fv(id,'rplc_ver_txt'):fv(id,'rplc_ver'))||'', vt:(fv(id,'valve_type')==='разные'&&fv(id,'valve_type_txt')?'разные: '+fv(id,'valve_type_txt'):fv(id,'valve_type'))||'', fmtz:fv(id,'fm_total_tuz')??'', fmtr:fv(id,'fm_total_turr')??'',
     link:{1:'есть',0:'нет'}[fv(id,'f:L_cab')]||'', dist:fv(id,'dist')??'', turr:fv(id,'turr_need')||'', fmz:fv(id,'fm_tuz')??'', fmr:fv(id,'fm_turr')??'',
     short:sh.join('; '), want:gg.want.join('; '), result:fv(id,'result')||'', note:fv(id,'result_note')||'', cmz:fv(id,'cm_tuz')||'', cmr:fv(id,'cm_turr')||'', photos:photosOf(id).length};
@@ -2023,7 +2077,8 @@ function settingsHTML(){
    <div class="fld"><label for="sStale">«Давно не обходили» — через, дней</label><input type="number" id="sStale" inputmode="numeric" value="${S.set.stale}" style="max-width:90px"></div>
    <div class="fld"><span class="l">Подпись на фото («ТУЗ 114»)</span>${segHTML('wmset','', 'wm', ['вкл','выкл'], S.set.wm===false?'выкл':'вкл')}</div></div>
   <div class="card"><div class="sec">ВЕРСИИ ПЛК — ПОДХОДЯТ ЛИ ПОД ПРОГРАММУ</div>
-   ${vers.map(v=>`<div class="fld"><span class="l">${esc(v)}</span>${segHTML('set',G,'plcv:'+v,['да','нет'],plcOk(v),'нет')}</div>`).join('')}
+   <div class="small mute" style="margin-bottom:6px">Программе ТУЗ хватает AG30/AG31, программе ТУРР — нет, поэтому отдельно.</div>
+   ${vers.map(v=>`<div class="fld"><span class="l">${esc(v)}</span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="small mute">ТУЗ</span>${segHTML('set',G,'plcvT:'+v,['да','нет'],plcOk(v,'T'),'нет')}<span class="small mute" style="margin-left:10px">ТУРР</span>${segHTML('set',G,'plcv:'+v,['да','нет'],plcOk(v,'R'),'нет')}</span></div>`).join('')}
    <div class="row2" style="margin-top:8px"><input type="text" id="newVer" placeholder="Новая версия, напр. AG41" style="flex:1"><button class="btn" data-act="addver">Добавить</button></div>
    <div class="small mute" style="margin-top:6px">Эта таблица общая — уходит коллегам вместе с данными.</div></div>
   ${S.admin && !SOLO?`<div class="card"><div class="sec">ПРОВЕРКА</div>
@@ -2124,10 +2179,10 @@ document.addEventListener('click', async e=>{
     case 'phmode': phMode=t.dataset.v; t.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===t)); break;
     case 'send': sendData(); break;
     case 'report': exportReport(); break;
-    case 'gdrep': if(S.admin){ const z=await gdReport(); await shareOrSave(z, `Сводка ГТП — Харасан-1 — ${fmtD(dstr())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); S.log.push({t:Date.now(), m:'Сводка для руководства выгружена'}); saveLog(); } break;
+    case 'gdrep': if(S.admin) gdDialog(); break;
     case 'csv': exportCSV(); break;
     case 'tsort': S.tsort = S.tsort.k===k ? {k, d:-S.tsort.d} : {k, d:1}; render(); break;
-    case 'addver': { const v=$('#newVer').value.trim().toUpperCase(); if(!v) return; setField(G,'plcv:'+v,'да'); render(); break; }
+    case 'addver': { const v=$('#newVer').value.trim().toUpperCase(); if(!v) return; setField(G,'plcv:'+v,'да'); setField(G,'plcvT:'+v,'да'); render(); break; }
     case 'wipe': if (await confirmBox('Удалить ВСЕ данные и фото на этом устройстве? Сначала отправьте свои данные коллегам!','Удалить всё')){ if(DB) try{ DB.close(); indexedDB.deleteDatabase('obhod-h1'); }catch(_){} localStorage.clear(); location.hash=''; setTimeout(()=>location.reload(),300); } break;
   }
 });
