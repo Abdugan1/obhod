@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.37';
+const APP_VER = '1.38';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1948,9 +1948,9 @@ function gdCell(b, k, soft){
   return {v:'есть',s:8};
 }
 function gdProg(id, k, tn, noTuz){
-  if (k.includes('turr') && tn==='нет') return {v:'—',s:15};
-  if (k.includes('tuz') && noTuz) return {v:'—',s:15};
-  const v=progVal(id,k); if (v===undefined) return {v:'',s:8};
+  if (noTuz && (k.includes('tuz') || tn==='нет')) return {v:'—',s:15};
+  // ТУРР без своего ШУ работает от ШУ ТУЗ — его программа та же, что у ТУЗ
+  const v=progVal(id, k.includes('turr') && tn==='нет' ? k.replace('turr','tuz') : k); if (v===undefined) return {v:'',s:8};
   return {v, s: v==='нет'?14:8};
 }
 function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
