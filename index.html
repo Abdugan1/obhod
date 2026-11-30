@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.45';
+const APP_VER = '1.46';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1966,13 +1966,14 @@ function gdProg(id, k, tn, noTuz, near){
 }
 function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!=null&&d!==''?d:null;
   const at=dd!=null?` (до ТУЗ ${dd} м)`:'';
-  if (t==='да' && turrNear(id,lim)) return {v:`Не требуется${at}`+(fv(id,'f:R_cab')>=1?'; ШУ в ТУРР установлен':''), s:16};
+  if (t==='да' && fv(id,'f:R_cab')>=1) return {v:`Установлен${at}`, s:16};        // уже стоит — так и пишем
+  if (t==='да' && turrNear(id,lim)) return {v:`Не требуется${at}`, s:16};
   if (t==='да') return {v:`Требуется${at}`, s:17};
   if (t==='нет') return {v:`Не требуется${at}; ТУРР управляется от ШУ ТУЗ`, s:16};
   return {v:'',s:16}; }
 async function gdReport(o){
   o=o||gdOpt(); const off=new Set(o.off||[]), on=k=>!off.has(k), lim=+o.lim>0 ? +o.lim : GD_DEF_LIM;
-  const info=GD_INFO.filter(a=>on(a[1])), prog=GD_PROG.filter(a=>on(a[1])), tuz=GD_TUZ.filter(a=>on(a[1])), turr=[...(on('turr_need')?[['Необходимость отдельного ШУ ТУРР','turr_need']]:[]), ...GD_TURR.filter(a=>on(a[1]))];
+  const info=GD_INFO.filter(a=>on(a[1])), prog=GD_PROG.filter(a=>on(a[1])), tuz=GD_TUZ.filter(a=>on(a[1])), turr=[...(on('turr_need')?[['Отдельный ШУ ТУРР','turr_need']]:[]), ...GD_TURR.filter(a=>on(a[1]))];
   const r1=[{v:'№',s:1},{v:'Блок',s:1}], r2=[{v:'',s:1},{v:'',s:1}], cols=[5,12], merges=['A1:A2','B1:B2'];
   for (const [t] of info){ r1.push({v:t,s:1}); r2.push({v:'',s:1}); const c=colL(r1.length); merges.push(`${c}1:${c}2`); cols.push(t==='Залежь'?7:9); }
   const grp=(title, list, sT, sC, w) => { if (!list.length) return; const c0=r1.length+1;
@@ -2022,7 +2023,7 @@ function gdDialog(){
     <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программа залита и на месте, и в SCADA, потом — где залито больше программ, потом — где заполнено больше пунктов.</div>
     <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
     <div style="max-height:52vh;overflow:auto">
-    ${sec('Блок','i',GD_INFO)}${sec('Программа','p',GD_PROG)}${sec('ТУЗ','t',GD_TUZ)}${sec('ТУРР','r',[['Нужен ли отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
+    ${sec('Блок','i',GD_INFO)}${sec('Программа','p',GD_PROG)}${sec('ТУЗ','t',GD_TUZ)}${sec('ТУРР','r',[['Отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
     </div>
     <button class="btn pri wide" data-m="go" style="margin-top:10px">${ICON.dl} Выгрузить Excel</button>
     <button class="btn wide" data-m="close" style="margin-top:8px">Отмена</button>`);
