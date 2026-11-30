@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.44';
+const APP_VER = '1.45';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1978,9 +1978,9 @@ async function gdReport(o){
   const grp=(title, list, sT, sC, w) => { if (!list.length) return; const c0=r1.length+1;
     list.forEach(([t,k],j)=>{ r1.push({v:j?'':title,s:sT}); r2.push({v:t,s:typeof sC==='function'?sC(k):sC}); cols.push(w(t,k)); });
     if (list.length>1) merges.push(`${colL(c0)}1:${colL(c0+list.length-1)}1`); };
-  grp('Программа залита', prog, 19, 20, ()=>7.5);
-  grp('ШУ ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:t==='ТУЗ имеется'?11:7.5);
-  grp('ШУ ТУРР', turr, 7, k=>k==='turr_need'?3:5, (t,k)=>k==='turr_need'?26:7.5);
+  grp('Программа', prog, 19, 20, ()=>7.5);
+  grp('ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:t==='ТУЗ имеется'?11:7.5);
+  grp('ТУРР', turr, 7, k=>k==='turr_need'?3:5, (t,k)=>k==='turr_need'?26:7.5);
   const rows=[r1,r2], heights={1:20, 2:78};
   const BL=[...S.blocks.values()].sort((a,b)=>(a.n||0)-(b.n||0)), groups=gdOrder(BL, o, lim);
   const tuzCol0=2+info.length+prog.length;   // индекс первого столбца ШУ ТУЗ (с 0)
@@ -2022,7 +2022,7 @@ function gdDialog(){
     <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программа залита и на месте, и в SCADA, потом — где залито больше программ, потом — где заполнено больше пунктов.</div>
     <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
     <div style="max-height:52vh;overflow:auto">
-    ${sec('Блок','i',GD_INFO)}${sec('Программа залита','p',GD_PROG)}${sec('ШУ ТУЗ','t',GD_TUZ)}${sec('ШУ ТУРР','r',[['Нужен ли отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
+    ${sec('Блок','i',GD_INFO)}${sec('Программа','p',GD_PROG)}${sec('ТУЗ','t',GD_TUZ)}${sec('ТУРР','r',[['Нужен ли отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
     </div>
     <button class="btn pri wide" data-m="go" style="margin-top:10px">${ICON.dl} Выгрузить Excel</button>
     <button class="btn wide" data-m="close" style="margin-top:8px">Отмена</button>`);
