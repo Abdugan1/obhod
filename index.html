@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.46';
+const APP_VER = '1.47';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1897,12 +1897,15 @@ async function xlsxBlob(sheetName, sh){
     {name:'xl/styles.xml', data:GD_STYLES, date:D},
     {name:'xl/worksheets/sheet1.xml', data:sheet, date:D}]);
 }
-const GD_TUZ = [['ТУЗ имеется','T_exist'],['ШУ имеется','T_cab'],['ПЛК','T_plc'],['Модуль RS-485','T_rs'],['Модуль AI','T_ai'],['Модуль AO','T_ao'],['Блок питания','T_psu'],['ИБП','UPS'],
+const GD_EXIST = ['Наличие ТУЗ','T_exist'];
+const GD_TUZ = [['ШУ имеется','T_cab'],['ПЛК','T_plc'],['Модуль RS-485','T_rs'],['Модуль AI','T_ai'],['Модуль AO','T_ao'],['Блок питания','T_psu'],['ИБП','UPS'],
   ['Антенна','T_ant'],['PoE','T_poe'],['Свитч / хаб','T_sw'],['Панель','T_hmi'],['Электроклапан','T_valve'],['Датчик давл. кислоты','T_ddk'],['Датчик давл. ВР','T_ddv']];
 const GD_TURR = [['ШУ имеется','R_cab'],['ПЛК','R_plc'],['Модуль RS-485','R_rs'],['Модуль AI','R_ai'],['Блок питания','R_psu'],['ИБП','RUPS'],['Антенна','R_ant'],['PoE','R_poe'],
   ['Свитч / хаб','R_sw'],['Панель','R_hmi'],['Датчик давл. ПР','R_dd']];
 const GD_INFO = [['Залежь','zal'],['Извлечено из недр','extr'],['Расход H2SO4, т','acid']];
-const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУРР на месте','prog_turr_site'],['ТУЗ в SCADA','prog_tuz_scada'],['ТУРР в SCADA','prog_turr_scada']];
+// [в окне выгрузки, ключ, в отчёте — понятно руководству]
+const GD_PROG = [['ТУЗ на месте','prog_tuz_site','Автоматическое дозирование кислоты (с панели оператора)'],['ТУРР на месте','prog_turr_site','Показания расходомеров закачных и откачных скважин'],
+  ['ТУЗ в SCADA','prog_tuz_scada','Дистанционное управление дозированием (SCADA)'],['ТУРР в SCADA','prog_turr_scada','Дистанционный контроль расходомеров (SCADA)']];
 const GD_DEF_LIM = 100;
 const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM, order:'num'}, S.set.gd||{});
 const GD_SHARED = new Set(['T_exist','T_cab','T_plc','T_rs','T_ai','T_ao','T_psu','UPS','T_ant','T_poe','T_sw','T_hmi']);   // общее «железо» ТУЗ — в объединённых ячейках
@@ -1976,15 +1979,17 @@ async function gdReport(o){
   const info=GD_INFO.filter(a=>on(a[1])), prog=GD_PROG.filter(a=>on(a[1])), tuz=GD_TUZ.filter(a=>on(a[1])), turr=[...(on('turr_need')?[['Отдельный ШУ ТУРР','turr_need']]:[]), ...GD_TURR.filter(a=>on(a[1]))];
   const r1=[{v:'№',s:1},{v:'Блок',s:1}], r2=[{v:'',s:1},{v:'',s:1}], cols=[5,12], merges=['A1:A2','B1:B2'];
   for (const [t] of info){ r1.push({v:t,s:1}); r2.push({v:'',s:1}); const c=colL(r1.length); merges.push(`${c}1:${c}2`); cols.push(t==='Залежь'?7:9); }
+  const sharedCols=[], exist=on('T_exist');   // столбцы общего «железа» ТУЗ (для объединения ячеек у общих ТУЗ)
+  if (exist){ r1.push({v:GD_EXIST[0],s:1}); r2.push({v:'',s:1}); const c=colL(r1.length); merges.push(`${c}1:${c}2`); cols.push(12); sharedCols.push(r1.length); }
   const grp=(title, list, sT, sC, w) => { if (!list.length) return; const c0=r1.length+1;
     list.forEach(([t,k],j)=>{ r1.push({v:j?'':title,s:sT}); r2.push({v:t,s:typeof sC==='function'?sC(k):sC}); cols.push(w(t,k)); });
     if (list.length>1) merges.push(`${colL(c0)}1:${colL(c0+list.length-1)}1`); };
-  grp('Программа', prog, 19, 20, ()=>7.5);
-  grp('ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:t==='ТУЗ имеется'?11:7.5);
+  grp('Программа', prog.map(a=>[a[2],a[1]]), 19, 20, ()=>10);
+  const tuz0=r1.length; tuz.forEach(([,k],j)=>{ if (GD_SHARED.has(k)) sharedCols.push(tuz0+j+1); });
+  grp('ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:7.5);
   grp('ТУРР', turr, 7, k=>k==='turr_need'?3:5, (t,k)=>k==='turr_need'?26:7.5);
-  const rows=[r1,r2], heights={1:20, 2:78};
+  const rows=[r1,r2], heights={1:20, 2:118};
   const BL=[...S.blocks.values()].sort((a,b)=>(a.n||0)-(b.n||0)), groups=gdOrder(BL, o, lim);
-  const tuzCol0=2+info.length+prog.length;   // индекс первого столбца ШУ ТУЗ (с 0)
   let i=0;
   for (const grp of groups){ const r0=rows.length+1, multi=grp.length>1;
     for (const id of grp){ const b=S.blocks.get(id), tn=fv(id,'turr_need'), near=turrNear(id,lim), noTuz=gfv(id,'f:T_exist')===0;
@@ -1994,20 +1999,21 @@ async function gdReport(o){
         if (k==='zal') row.push({v:b.zal??'',s:8});
         else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
         else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
+      const shared=(k,c)=>{ if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && String(c.v).startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:id===grp[0]?c.v:'', s:GD_SHADE[c.s]||c.s}; } return c; };
+      if (exist) row.push(shared('T_exist', gdCell(b,'T_exist')));
       for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz,near));
       for (const [,k] of tuz){ let c=gdCell(b,k);
-        if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && c.v.startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:id===grp[0]?c.v:'', s:GD_SHADE[c.s]||c.s}; }
-        row.push(c); }
+        row.push(shared(k,c)); }
       for (const [,k] of turr) row.push(k==='turr_need' ? gdTurrNeed(id,lim) : tn==='нет' ? {v:'—',s:15} : tn==='да' ? gdCell(b,k,near) : {v:'',s:8});
       rows.push(row); }
-    if (multi){ const r1n=rows.length; tuz.forEach(([,k],j)=>{ if (GD_SHARED.has(k)){ const c=colL(tuzCol0+j+1); merges.push(`${c}${r0}:${c}${r1n}`); } }); }
+    if (multi){ const r1n=rows.length; for (const n of sharedCols){ const c=colL(n); merges.push(`${c}${r0}:${c}${r1n}`); } }
   }
   rows.push([]);
   if (on('notes')){
     const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
     const notes=['Обозначения: «есть» — установлено; «нет» красным — отсутствует; «нет» жёлтым — отсутствует; система работает и без него, но установка крайне желательна; «—» — не требуется или нет ТУЗ/шкафа.'];
     if (turr.length) notes.push(`Отдельный ШУ ТУРР не требуется при расстоянии до ТУЗ не более ${lim} м.`);
-    if (groupsTxt.length) notes.push('Общий ТУЗ (объединённые ячейки): '+groupsTxt.join('; ')+'.');
+    if (groupsTxt.length && exist) notes.push('Общий ТУЗ (объединённые ячейки): '+groupsTxt.join('; ')+'.');
     for (const t of notes) rows.push([{v:t,s:18}]);
   }
   return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights});
@@ -2023,7 +2029,7 @@ function gdDialog(){
     <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программа залита и на месте, и в SCADA, потом — где залито больше программ, потом — где заполнено больше пунктов.</div>
     <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
     <div style="max-height:52vh;overflow:auto">
-    ${sec('Блок','i',GD_INFO)}${sec('Программа','p',GD_PROG)}${sec('ТУЗ','t',GD_TUZ)}${sec('ТУРР','r',[['Отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
+    ${sec('Блок','i',[...GD_INFO, GD_EXIST])}${sec('Программа','p',GD_PROG)}${sec('ТУЗ','t',GD_TUZ)}${sec('ТУРР','r',[['Отдельный ШУ ТУРР','turr_need'],...GD_TURR])}${sec('Прочее','x',[['Примечания под таблицей','notes']])}
     </div>
     <button class="btn pri wide" data-m="go" style="margin-top:10px">${ICON.dl} Выгрузить Excel</button>
     <button class="btn wide" data-m="close" style="margin-top:8px">Отмена</button>`);
