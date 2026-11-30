@@ -231,7 +231,7 @@ tr:hover td{background:var(--pri2)}
 <input type="file" id="fImp" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json" multiple hidden>
 <script>
 {
-const APP_VER = '1.35';
+const APP_VER = '1.36';
 const SOLO = !!document.getElementById('startData');   // офлайн-файл «только для себя» со встроенным стартовым пакетом
 // ---------------- чек-лист ----------------
 const TUZ = [
@@ -1841,11 +1841,11 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <numFmts count="2"><numFmt numFmtId="164" formatCode="0.0%"/><numFmt numFmtId="165" formatCode="0.0"/></numFmts>
 <fonts count="7"><font><sz val="9"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font>
 <font><b/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="9"/><color rgb="FFC00000"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FFA6A6A6"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FF595959"/><name val="Arial"/></font></fonts>
-<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3864"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEDED"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFA6A6A6"/></left><right style="thin"><color rgb="FFA6A6A6"/></right><top style="thin"><color rgb="FFA6A6A6"/></top><bottom style="thin"><color rgb="FFA6A6A6"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="21">
+<cellXfs count="24">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -1867,6 +1867,9 @@ const GD_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" textRotation="90" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 async function xlsxBlob(sheetName, sh){
   const rowsXml = sh.rows.map((row,i)=>{ const r=i+1, ht=sh.heights&&sh.heights[r];
@@ -1899,7 +1902,26 @@ const GD_TURR = [['ШУ имеется','R_cab'],['ПЛК','R_plc'],['Модул
 const GD_INFO = [['Залежь','zal'],['Извлечено из недр','extr'],['Расход H2SO4, т','acid']];
 const GD_PROG = [['ТУЗ на месте','prog_tuz_site'],['ТУЗ в SCADA','prog_tuz_scada'],['ТУРР на месте','prog_turr_site'],['ТУРР в SCADA','prog_turr_scada']];
 const GD_DEF_LIM = 100;
-const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM}, S.set.gd||{});
+const gdOpt = () => Object.assign({off:[], lim:GD_DEF_LIM, order:'num'}, S.set.gd||{});
+const GD_SHARED = new Set(['T_exist','T_cab','T_plc','T_rs','T_ai','T_ao','T_psu','UPS','T_ant','T_poe','T_sw','T_hmi']);   // общее «железо» ТУЗ — в объединённых ячейках
+const GD_SHADE = {8:21, 14:22, 15:23};
+// «лучшие сверху»: сначала где программы залиты, потом — где больше заполнено, потом — где меньше нехватки
+function gdScore(id, lim){
+  const tn=fv(id,'turr_need'), ks=[]; if (gfv(id,'f:T_exist')!==0) ks.push('prog_tuz_site','prog_tuz_scada'); if (tn==='да') ks.push('prog_turr_site','prog_turr_scada');
+  const pv={'да':1,'частично':0.5}, prog=ks.length ? ks.reduce((a,k)=>a+(pv[progVal(id,k)]||0),0)/ks.length : 0;
+  const ap=applicable(id), fill=(ap.filter(k=>gfv(id,'f:'+k)!==undefined).length + (tn?1:0))/(ap.length+1);
+  return [prog, fill, -gaps(id).bad.length];
+}
+function gdOrder(BL, o, lim){
+  const groups=[], seen=new Set();
+  for (const b of BL){ if (seen.has(b.id)) continue; const L=tuzGroup(b.id); const host=L[0];
+    const mem=[host, ...L.slice(1).sort((x,y)=>(S.blocks.get(x).n||0)-(S.blocks.get(y).n||0))].filter(x=>S.blocks.has(x)); mem.forEach(x=>seen.add(x)); groups.push(mem); }
+  if (o.order==='best'){
+    const sc=new Map(groups.map(g=>[g, g.map(id=>gdScore(id,lim)).reduce((a,b)=>{ for(let i=0;i<a.length;i++){ if(b[i]!==a[i]) return b[i]>a[i]?b:a; } return a; })]));
+    groups.sort((a,b)=>{ const x=sc.get(a), y=sc.get(b); for (let i=0;i<x.length;i++) if (x[i]!==y[i]) return y[i]-x[i]; return (S.blocks.get(a[0]).n||0)-(S.blocks.get(b[0]).n||0); });
+  }
+  return groups;
+}
 // общий ТУЗ: «железо» одно на группу — берём самую свежую запись среди блоков группы
 function gfv(id,k){ if (!TUZ_SHARED.has(k)) return fv(id,k); const L=tuzGroup(id); if (L.length<2) return fv(id,k);
   let best=null; for (const g of L){ const f=st(g).f[k]; if (f && f.v!=null && (!best || f.t>best.t)) best=f; } return best ? best.v : undefined; }
@@ -1937,7 +1959,7 @@ function gdTurrNeed(id, lim){ const t=fv(id,'turr_need'), d=fv(id,'dist'), dd=d!
 async function gdReport(o){
   o=o||gdOpt(); const off=new Set(o.off||[]), on=k=>!off.has(k), lim=+o.lim>0 ? +o.lim : GD_DEF_LIM;
   const info=GD_INFO.filter(a=>on(a[1])), prog=GD_PROG.filter(a=>on(a[1])), tuz=GD_TUZ.filter(a=>on(a[1])), turr=[...(on('turr_need')?[['Необходим','turr_need']]:[]), ...GD_TURR.filter(a=>on(a[1]))];
-  const r1=[{v:'№',s:1},{v:'Блок',s:1}], r2=[{v:'',s:1},{v:'',s:1}], cols=[5,11], merges=['A1:A2','B1:B2'];
+  const r1=[{v:'№',s:1},{v:'Блок',s:1}], r2=[{v:'',s:1},{v:'',s:1}], cols=[5,12], merges=['A1:A2','B1:B2'];
   for (const [t] of info){ r1.push({v:t,s:1}); r2.push({v:'',s:1}); const c=colL(r1.length); merges.push(`${c}1:${c}2`); cols.push(t==='Залежь'?7:9); }
   const grp=(title, list, sT, sC, w) => { if (!list.length) return; const c0=r1.length+1;
     list.forEach(([t,k],j)=>{ r1.push({v:j?'':title,s:sT}); r2.push({v:t,s:typeof sC==='function'?sC(k):sC}); cols.push(w(t,k)); });
@@ -1945,25 +1967,34 @@ async function gdReport(o){
   grp('Программа залита', prog, 19, 20, ()=>7.5);
   grp('ШУ ТУЗ', tuz, 6, 4, t=>t==='ПЛК'?10:t==='ТУЗ имеется'?11:7.5);
   grp('ШУ ТУРР', turr, 7, k=>k==='turr_need'?3:5, (t,k)=>k==='turr_need'?22:7.5);
-  const rows=[r1,r2];
-  const BL=[...S.blocks.values()].sort((a,b)=>(a.n||0)-(b.n||0));
-  BL.forEach((b,i)=>{ const id=b.id, tn=fv(id,'turr_need'), near=turrNear(id,lim), noTuz=gfv(id,'f:T_exist')===0;
-    const row=[{v:i+1,s:8},{v:b.name,s:9}];
-    for (const [,k] of info){
-      if (k==='zal') row.push({v:b.zal??'',s:8});
-      else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
-      else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
-    for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz));
-    for (const [,k] of tuz) row.push(gdCell(b,k));
-    for (const [,k] of turr) row.push(k==='turr_need' ? gdTurrNeed(id,lim) : tn==='нет' ? {v:'—',s:15} : tn==='да' ? gdCell(b,k,near) : {v:'',s:8});
-    rows.push(row); });
+  const rows=[r1,r2], heights={1:20, 2:78};
+  const BL=[...S.blocks.values()].sort((a,b)=>(a.n||0)-(b.n||0)), groups=gdOrder(BL, o, lim);
+  const tuzCol0=2+info.length+prog.length;   // индекс первого столбца ШУ ТУЗ (с 0)
+  let i=0;
+  for (const grp of groups){ const r0=rows.length+1, multi=grp.length>1;
+    for (const id of grp){ const b=S.blocks.get(id), tn=fv(id,'turr_need'), near=turrNear(id,lim), noTuz=gfv(id,'f:T_exist')===0;
+      const row=[{v:++i,s:8},{v: multi ? `${b.name}\n(общий ТУЗ)` : b.name, s:9}];
+      if (multi) heights[rows.length+1]=26;
+      for (const [,k] of info){
+        if (k==='zal') row.push({v:b.zal??'',s:8});
+        else if (k==='extr'){ const ex=b.extr!=null?b.extr/100:null; row.push(ex!=null?{v:ex,s:ex>=0.895?11:10}:{v:b.extr_txt||'',s:8}); }
+        else { const acid=+(b.acid||0); row.push({v:acid,s:acid===0?13:12}); } }
+      for (const [,k] of prog) row.push(gdProg(id,k,tn,noTuz));
+      for (const [,k] of tuz){ let c=gdCell(b,k);
+        if (multi && GD_SHARED.has(k)){ if (k==='T_exist' && c.v.startsWith('есть')) c={v:'есть — общий: '+grp.map(shortName).join(' + '), s:8}; c={v:id===grp[0]?c.v:'', s:GD_SHADE[c.s]||c.s}; }
+        row.push(c); }
+      for (const [,k] of turr) row.push(k==='turr_need' ? gdTurrNeed(id,lim) : tn==='нет' ? {v:'—',s:15} : tn==='да' ? gdCell(b,k,near) : {v:'',s:8});
+      rows.push(row); }
+    if (multi){ const r1n=rows.length; tuz.forEach(([,k],j)=>{ if (GD_SHARED.has(k)){ const c=colL(tuzCol0+j+1); merges.push(`${c}${r0}:${c}${r1n}`); } }); }
+  }
   rows.push([]);
   const notes=['«есть» — стоит хотя бы один. Пусто — блок ещё не проверен. «—» — не нужно. Красным — извлечено ≈ 90 % и больше, расход кислоты 0, а также чего нет.'];
   if (turr.length) notes.push(`ТУРР не дальше ${lim} м от ТУЗ — отдельный ШУ в ТУРР не нужен (хватает ШУ ТУЗ). Если он там всё же стоит, его состав показан серым и нехваткой не считается.`);
-  const groups=BL.filter(b=>!tuzHost(b.id) && tuzMembers(b.id).length).map(b=>[b.id, ...tuzMembers(b.id)].map(shortName).join(' + '));
-  if (groups.length && on('T_exist')) notes.push('Общий ТУЗ (один шкаф на несколько блоков, оборудование показано у каждого): '+groups.join('; ')+'.');
+  const groupsTxt=groups.filter(g=>g.length>1).map(g=>g.map(shortName).join(' + '));
+  if (groupsTxt.length) notes.push('Общий ТУЗ (один шкаф на несколько блоков): '+groupsTxt.join('; ')+'. Такие блоки стоят рядом, общее оборудование ТУЗ — в объединённых затенённых ячейках; клапан, датчики, ТУРР и программы — у каждого блока свои.');
+  if (o.order==='best') notes.push('Порядок: сверху блоки с залитыми программами (на месте и в SCADA), затем — где больше заполнено и меньше нехватки.');
   for (const t of notes) rows.push([{v:t,s:18}]);
-  return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights:{1:20, 2:78}});
+  return xlsxBlob('Сводка ГТП', {rows, cols, merges, heights});
 }
 // окно выгрузки: какие столбцы включить
 function gdDialog(){
@@ -1972,6 +2003,8 @@ function gdDialog(){
   const sec=(title,g,list)=>`<div class="gdg"><label class="gdh"><input type="checkbox" data-gall="${g}"> <b>${title}</b></label><div class="gdl" data-g="${g}">${list.map(([t,k])=>box(k,t)).join('')}</div></div>`;
   const m=openModal(`<h3>Сводка для руководства</h3>
     <div class="small mute" style="margin-bottom:8px">Отметьте, что включить в Excel. Выбор запоминается.</div>
+    <div class="fld"><span class="l">Порядок блоков</span><span class="seg" id="gdOrd"><button data-ord="num" class="${o.order!=='best'?'on':''}">по номеру</button><button data-ord="best" class="${o.order==='best'?'on':''}">лучшие сверху</button></span></div>
+    <div class="small mute" style="margin:-2px 0 6px">«Лучшие сверху»: сначала где программы залиты, потом — где больше заполнено.</div>
     <div class="fld" style="margin-bottom:6px"><label for="gdLim">ШУ в ТУРР не нужен, если до ТУЗ не больше, м</label><input type="number" id="gdLim" inputmode="numeric" value="${o.lim}" style="max-width:90px"></div>
     <div style="max-height:52vh;overflow:auto">
     ${sec('Блок','i',GD_INFO)}${sec('Программа залита','p',GD_PROG)}${sec('ШУ ТУЗ','t',GD_TUZ)}${sec('ШУ ТУРР','r',[['Необходим','turr_need'],...GD_TURR])}
@@ -1981,9 +2014,11 @@ function gdDialog(){
   const sync=()=>m.querySelectorAll('[data-gall]').forEach(a=>{ const L=[...m.querySelectorAll(`[data-g="${a.dataset.gall}"] input`)]; const n=L.filter(x=>x.checked).length; a.checked=n===L.length; a.indeterminate=n>0&&n<L.length; });
   sync();
   m.onchange=e=>{ const a=e.target.closest('[data-gall]'); if (a) m.querySelectorAll(`[data-g="${a.dataset.gall}"] input`).forEach(x=>x.checked=a.checked); sync(); };
-  m.onclick=async e=>{ const b=e.target.closest('[data-m]'); if(!b){ if(e.target===m) closeModal(); return; }
+  let ord=o.order==='best'?'best':'num';
+  m.onclick=async e=>{ const ob=e.target.closest('[data-ord]'); if (ob){ ord=ob.dataset.ord; m.querySelectorAll('[data-ord]').forEach(x=>x.classList.toggle('on', x===ob)); return; }
+    const b=e.target.closest('[data-m]'); if(!b){ if(e.target===m) closeModal(); return; }
     if (b.dataset.m==='close'){ closeModal(); return; }
-    const o2={off:[...m.querySelectorAll('[data-gk]')].filter(x=>!x.checked).map(x=>x.dataset.gk), lim:+$('#gdLim').value>0 ? +$('#gdLim').value : GD_DEF_LIM};
+    const o2={order:ord, off:[...m.querySelectorAll('[data-gk]')].filter(x=>!x.checked).map(x=>x.dataset.gk), lim:+$('#gdLim').value>0 ? +$('#gdLim').value : GD_DEF_LIM};
     S.set.gd=o2; await saveSet(); closeModal();
     const z=await gdReport(o2); await shareOrSave(z, `Сводка ГТП — Харасан-1 — ${fmtD(dstr())}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     S.log.push({t:Date.now(), m:'Сводка для руководства выгружена'}); saveLog(); };
